@@ -1,0 +1,101 @@
+{
+  "source": "synthetic controls only",
+  "seed": 20261225,
+  "participants_per_regime": 180,
+  "trials_per_regime_participant": 150,
+  "bootstrap": 3000,
+  "core_models": [
+    "Bayesian Learning",
+    "Reinforcement Learning",
+    "GIFT Fixed Metric",
+    "GIFT Evolving Metric"
+  ],
+  "matched_models": [
+    "GIFT Fixed Metric",
+    "GIFT Evolving Metric",
+    "Utility + Tensor History",
+    "Utility x Target (linear)"
+  ],
+  "source_ablations": [
+    "GIFT Reinforcement Only",
+    "GIFT Information Only"
+  ],
+  "split": "60/20/20 participants; early floor(70%) fit/select; unseen participant and later dev trials; prequential",
+  "state_grid": [
+    [
+      0.03,
+      "deduplicate",
+      0.2
+    ],
+    [
+      0.03,
+      "deduplicate",
+      0.4
+    ],
+    [
+      0.03,
+      0.75,
+      0.2
+    ],
+    [
+      0.03,
+      0.75,
+      0.4
+    ],
+    [
+      0.03,
+      1.0,
+      0.2
+    ],
+    [
+      0.03,
+      1.0,
+      0.4
+    ],
+    [
+      0.08,
+      "deduplicate",
+      0.2
+    ],
+    [
+      0.08,
+      "deduplicate",
+      0.4
+    ],
+    [
+      0.08,
+      0.75,
+      0.2
+    ],
+    [
+      0.08,
+      0.75,
+      0.4
+    ],
+    [
+      0.08,
+      1.0,
+      0.2
+    ],
+    [
+      0.08,
+      1.0,
+      0.4
+    ]
+  ],
+  "source_scales": [
+    -1.0,
+    0.0,
+    1.0
+  ],
+  "grid_n": 8,
+  "retention": 0.78,
+  "q_coupling": 0.55,
+  "r_coupling": 3.2,
+  "spatial_evidence": 0.12,
+  "belief_retention": 0.48,
+  "amplitude_cap": 0.4,
+  "ridge": 0.001,
+  "minimum_gain": 0.005,
+  "geometry": "four-mode conformal flat-background trace projection with exact flat Q, Gibbs covariance contrast and axis-path quadrature; not full PDE"
+}

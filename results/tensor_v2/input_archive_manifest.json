@@ -1,0 +1,14 @@
+[
+  {
+    "filename": "synthetic_trials.csv.gz",
+    "bytes": 3868720,
+    "sha256": "9e2ae22a6f0a342e0d93ada995177e09bfe4cd0dc6a16985bbc633979fb9eb1f",
+    "note": "Default seed 20261225 with --save-predictions; regenerate from root program. CSV values and rendering can differ across library versions."
+  },
+  {
+    "filename": "heldout_predictions.csv.gz",
+    "bytes": 11193918,
+    "sha256": "aa70af21f53a3d0589de8988bc036343df0874cfe34dfa7d6c5c7defee4cc7f3",
+    "note": "Default seed 20261225 with --save-predictions; regenerate from root program. CSV values and rendering can differ across library versions."
+  }
+]

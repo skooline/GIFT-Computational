@@ -1,5 +1,27 @@
 # GIFT-Computational
 
+## Current benchmark v2 — reinforcement and rumor information tensors
+
+**Synthetic controls only; not human evidence.** The latest implementation computes the Paper II Gibbs covariance contrast and Paper V report-induced information tensor, and compares four core predictors with matched history/utility controls and source ablations. All three final seeds show small improvements over the fixed metric in the dual-geometry regime, but no meaningful incremental advantage over the matched controls at the existing 0.005 nats/trial threshold.
+
+- [Current Python program](gift_benchmark.py)
+- [Tensor v2 protocol and usage](docs/README_tensor_v2.md)
+- [Tensor v2 numerical and mathematical report](docs/GIFT_Tensor_Benchmark_Report.md)
+- [v2 primary metric table](results/tensor_v2/metrics.csv)
+- [v2 paired intervals](results/tensor_v2/paired_gains.csv)
+- [v2 three-seed metrics](results/tensor_v2/replication_metrics.csv)
+- [v2 three-seed paired gains](results/tensor_v2/replication_paired_gains.csv)
+- [v2 tensor diagnostics](results/tensor_v2/tensor_diagnostics.csv) and [report/rumor subgroups](results/tensor_v2/report_subgroups.csv)
+- [v2 figure](results/tensor_v2/benchmark.png)
+
+Run: `python gift_benchmark.py --seed 20261225 --out runs/tensor_20261225 --save-predictions`. See the v2 README for all three seeds and external-data schema.
+
+## Archival note
+
+The previously uploaded paper, its results, and original program are **v1**. The original Python source is preserved verbatim as [legacy/gift_benchmark_v1.py](legacy/gift_benchmark_v1.py); all prior paper and v1 results are unchanged. The v2 report is a separate computational study, not a revision of the v1 paper.
+
+## Archived computational study (v1)
+
 Computational research companion to **Can Evolving Interaction Geometry Improve Behavioral Prediction? A Controlled Synthetic Benchmark of Geometric Interaction Field Theory** (Chewin Pinmook, research manuscript, December 2026).
 
 **Research status:** All archived numerical results come from synthetic positive and negative controls. No human data are used, and these experiments do not establish empirical superiority or uniquely identify intrinsic psychological curvature.
@@ -21,10 +43,10 @@ The large raw synthetic trial CSV and per-trial prediction archive are generated
 
 ```bash
 python -m pip install -r requirements.txt
-python gift_benchmark.py --self-test-only
-python gift_benchmark.py --seed 20261222 --out runs/20261222
-python gift_benchmark.py --seed 20261223 --out runs/20261223
-python gift_benchmark.py --seed 20261224 --out runs/20261224
+python legacy/gift_benchmark_v1.py --self-test-only
+python legacy/gift_benchmark_v1.py --seed 20261222 --out runs/20261222
+python legacy/gift_benchmark_v1.py --seed 20261223 --out runs/20261223
+python legacy/gift_benchmark_v1.py --seed 20261224 --out runs/20261224
 ```
 
 To compile the manuscript from the repository root:
@@ -43,15 +65,15 @@ Python 3.10+; tested with Python 3, NumPy 2.3.5, SciPy 1.17.0, pandas 2.2.3, mat
 
 ```bash
 python -m pip install numpy scipy pandas matplotlib
-python gift_benchmark.py --self-test-only
-python gift_benchmark.py --out results
+python legacy/gift_benchmark_v1.py --self-test-only
+python legacy/gift_benchmark_v1.py --out results
 ```
 
 For independent synthetic replications (all defaults otherwise identical):
 
 ```bash
-python gift_benchmark.py --seed 20261223 --out replication_20261223
-python gift_benchmark.py --seed 20261224 --out replication_20261224
+python legacy/gift_benchmark_v1.py --seed 20261223 --out replication_20261223
+python legacy/gift_benchmark_v1.py --seed 20261224 --out replication_20261224
 ```
 
 Default data: 4 regimes × 240 simulated people × 180 trials = 172,800 observations per seed. One task has two choices and their distances, a possibly missing noisy report, a hidden switching better option and binary chosen-action feedback. Choice is predicted after seeing the report and targets, before revealing feedback.
@@ -59,7 +81,7 @@ Default data: 4 regimes × 240 simulated people × 180 trials = 172,800 observat
 ## Task-compatible human data
 
 ```bash
-python gift_benchmark.py --csv my_data.csv --out human_results --report-accuracy 0.75 --reward-accuracy 0.75
+python legacy/gift_benchmark_v1.py --csv my_data.csv --out human_results --report-accuracy 0.75 --reward-accuracy 0.75
 ```
 
 Use these exact design probabilities only when justified by the experiment. They are *known experimental-design inputs*, not universal constants or estimates from test outcomes. Use a separate output directory. CSV schema:

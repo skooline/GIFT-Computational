@@ -1,19 +1,15 @@
 #!/usr/bin/env python3
-"""Predictive benchmark for a reduced 2D Behavioral GIFT model.
-
-Default: synthetic positive/negative controls, NOT human evidence.
-Optional: --csv with the task-compatible schema in the README.
-Each prediction uses only previous outcomes and the current report/targets.
+"""Tensor-source GIFT benchmark v2. Synthetic controls, NOT human validation.
+Paper II covariance contrast + Paper V belief-measure information tensor.
+Flat-background, four-mode projected field response; not the full tensor PDE.
 """
 from __future__ import annotations
 import os
-# Fast, deterministic small-matrix optimization.
-for key in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS"):
-    os.environ[key] = "1"
-import argparse
+for key in ("OPENBLAS_NUM_THREADS","MKL_NUM_THREADS","OMP_NUM_THREADS"):
+    os.environ[key]="1"
+import argparse, json, hashlib, time
 from itertools import product
 from pathlib import Path
-import json
 import numpy as np
 import pandas as pd
 from scipy.special import expit
@@ -22,357 +18,428 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-MODELS = ("Bayesian Learning", "Reinforcement Learning", "GIFT Fixed Metric",
-          "GIFT Evolving Metric", "Utility + History control")
-SCENARIOS = ("Bayesian control", "RL control", "History control", "Geometry control")
-STATES = tuple(product((0.03, 0.08), (0.65, 1.0), (0.15, 0.35, 0.55)))
-SCALES = (-1.0, -0.5, 0.0, 0.5, 1.0)
-RHO = 0.83                 # retention of projected metric mode, fixed a priori
-H_SCALE = 0.42             # m ∝ exp(h ψ), h=H_SCALE*(2 posterior−1)
-REINFORCE = 0.04           # equilibrium projected signed prediction error source
-A_MAX = H_SCALE/3 + REINFORCE
-RIDGE = 0.001
-MIN_GAIN = 0.005           # nats per trial, illustrative preregistration threshold
-REPORT_ACCURACY = 0.75      # known design values for synthetic experiment
-REWARD_ACCURACY = 0.75
-COLS = ("participant", "trial", "report", "choice", "reward", "distance0", "distance1")
-EPS = 1e-12
+BAYES="Bayesian Learning"
+RL="Reinforcement Learning"
+FIX="GIFT Fixed Metric"
+EV="GIFT Evolving Metric"
+HIST="Utility + Tensor History"
+LIN="Utility x Target (linear)"
+RO="GIFT Reinforcement Only"
+QO="GIFT Information Only"
+MODELS=(BAYES,RL,FIX,EV,HIST,LIN,RO,QO)
+CORE=MODELS[:4]
+MATCHED=(FIX,EV,HIST,LIN)
+SCENARIOS=("Bayesian control","RL control","History control","Reinforcement geometry","Rumor geometry","Dual geometry")
+STATE_GRID=tuple(product((.03,.08),("deduplicate",.75,1.0),(.20,.40)))
+SCALES=(-1.,0.,1.)
+RIDGE=.001
+MIN_GAIN=.005
+EPS=1e-12
+RETENTION=.78
+K2=np.array([1.,1.,4.,4.])
+R_COUPLING=3.2 # fixed simulation closure; scales fitted separately
+Q_COUPLING=.55
+SPATIAL_EVIDENCE=.12
+BELIEF_RETENTION=.48
+A_CAP=.40
+# Constant spatial profiles for the two equally parameterized fixed-metric terms.
+FIX_R=np.array([.11,-.11,.025,-.025])
+FIX_Q=np.array([.09,.09,.03,.03])
+COLS=("participant","trial","report","reliability","credibility","copies","axis","lag","choice","reward","distance0","distance1")
+GRID_N=8
+grid=-1+(np.arange(GRID_N)+.5)*2/GRID_N
+xx,yy=np.meshgrid(grid,grid,indexing="ij"); xx=xx.ravel(); yy=yy.ravel()
+PHI=np.stack([np.cos(np.pi*xx),np.cos(np.pi*yy),np.cos(2*np.pi*xx),np.cos(2*np.pi*yy)],axis=1)
+PROJ=PHI/(PHI**2).sum(axis=0)
+CX,CY=PHI[:,0],PHI[:,1]
+SX,SY=-np.pi*np.sin(np.pi*xx),-np.pi*np.sin(np.pi*yy)
+NODES,WEIGHTS=np.polynomial.legendre.leggauss(10)
+NODES=(NODES+1)/2; WEIGHTS=WEIGHTS/2
 
-def logloss(y, p):
-    p = np.clip(p, EPS, 1-EPS)
+def ll(y,p):
+    p=np.clip(p,EPS,1-EPS)
     return -(y*np.log(p)+(1-y)*np.log1p(-p))
 
-def evidence(x):
-    return np.log(x/(1-x))
+def logodds(p):
+    p=np.clip(p,EPS,1-EPS)
+    return np.log(p)-np.log1p(-p)
 
-def belief_step(bpost, q, report, hazard, credibility):
-    """Before choice: hazard prior, current report; no current reward or choice."""
-    bprior = hazard + (1 - 2*hazard)*bpost
-    llr = np.log(bprior/(1-bprior)) + credibility*evidence(REPORT_ACCURACY)*np.where(report<0, 0, 2*report-1)
-    b = expit(llr)
-    # RL uses the same report, via a cue-to-value update (not a Bayesian filter).
-    q = q.copy()
-    active = report >= 0
-    target1 = np.where(report==1, REPORT_ACCURACY, 1-REPORT_ACCURACY)
-    w = 0.25*credibility*active
-    q[:,1] += w*(target1-q[:,1])
-    q[:,0] += w*((1-target1)-q[:,0])
-    return b, q
+def belief_before(bpost,q,report,reliability,credibility,copies,hazard,calib):
+    """Generalized Bayesian power update and cue-to-value learning; same reports."""
+    active=report>=0
+    # A normative alternative counts a copied rumor as ONE source observation,
+    # ignores subjective credibility, and uses the known objective likelihood.
+    # Other candidates represent generalized (possibly biased) power updates.
+    weight_cred=np.ones_like(credibility) if calib=="deduplicate" else credibility*calib
+    weight_copies=active.astype(int) if calib=="deduplicate" else copies
+    evidence=np.where(active,2*report-1,0)*logodds(reliability)*weight_cred*weight_copies
+    b=expit(logodds(hazard+(1-2*hazard)*bpost)+evidence)
+    weight=np.where(active,1-(1-np.minimum(.25*weight_cred,.95))**weight_copies,0)
+    target1=np.where(report==1,reliability,1-reliability)
+    q=q.copy()
+    q[:,1]+=weight*(target1-q[:,1]);q[:,0]+=weight*((1-target1)-q[:,0])
+    return b,q,evidence
 
-def update_after(b, q, mode, choice, reward, alpha):
-    """After scoring the observed choice, reveal feedback and update all states."""
-    ii = np.arange(len(choice))
-    pe = reward-q[ii,choice]
-    q = q.copy()
-    q[ii,choice] += alpha*pe
-    llr = np.log(np.clip(b,EPS,1-EPS)/np.clip(1-b,EPS,1)) + evidence(REWARD_ACCURACY)*(2*choice-1)*(2*reward-1)
-    bpost = expit(llr)
-    # Exact time-step solution to a' = -c*a + c*(h/3 + reinforcement projection).
-    # Current report changes b first, metric responds during the interval AFTER choice.
-    mode = RHO*mode + (1-RHO)*(H_SCALE*(2*bpost-1)/3 + REINFORCE*(2*choice-1)*pe)
-    return bpost, q, mode
+def feedback(b,q,y,r,alpha):
+    pe=r-q[np.arange(len(y)),y]
+    q=q.copy();q[np.arange(len(y)),y]+=alpha*pe
+    bpost=expit(logodds(b)+(2*y-1)*(2*r-1)*logodds(.75))
+    return bpost,q,pe
 
-def costs(d0,d1):
-    """First-order squared-distance difference and its conformal metric derivative.
-
-    ψ(x,y) = cos(πx) - cos(πy), g=exp(2aψ)I, start x=(0,0).
-    Target 0=(d0,0), target 1=(0,d1), ψ integrals = sinc(d0)-1, 1-sinc(d1).
-    C= -(d1²-d0²); F = -2[d1² ∫ψ_1 - d0² ∫ψ_0].
-    Squared geodesic distance is approximated to first order in a.
+def info_tensor_flat(h):
+    """Exact covariant Q at g=I and dm ∝ exp(H) dx dy, H=h_x cosπx+h_y cosπy.
+    Returns Qxx,Qxy,Qyy on the quadrature grid. Truth is not an argument.
     """
-    base = d0*d0-d1*d1
-    shape = -2*(d1*d1*(1-np.sinc(d1)) + d0*d0*(1-np.sinc(d0)))
-    return base, shape
+    hx=h[:,0,None];hy=h[:,1,None]
+    dx=hx*SX;dy=hy*SY; minuslap=np.pi**2*(hx*CX+hy*CY)
+    iso=minuslap-dx*dx-dy*dy
+    return np.stack((dx*dx+iso,dx*dy,dy*dy+iso),axis=-1)
 
-# Nongeometric history comparator has the same memory, same scale grid, but no
-# direction/target-dependent metric interaction. Fix its units at d0=d1=0.65.
-HISTORY_SHAPE = float(costs(np.array(0.65),np.array(0.65))[1])
+def info_projection(h):
+    """Analytic Galerkin coefficients of tr_I(Q)/4, exact on four modes."""
+    hx,hy=h[:,0],h[:,1]
+    return np.pi**2*np.stack((.5*hx,.5*hy,.125*hx*hx,.125*hy*hy),axis=1)
 
-def generate(scenario, n, t, seed):
-    """Task simulations with a latent switching 'better' option, noisy reports,
-    and bandit feedback. Four controlled data-generating mechanisms. The
-    Geometry control uses the SAME reduced mechanism (positive recovery test);
-    History control uses context-independent hysteresis (negative control).
-    No hidden state or ground-truth logits are exported to fitting.
+def report_measure(h, report, axis, evidence):
+    """dm+ = exp(phi) dm-/Z; h stores coefficients of log measure.
+    Between trials a specified forgetting step precedes receipt of the report.
     """
-    rng = np.random.default_rng(seed)
-    z = rng.integers(0,2,n)
-    bpost = np.full(n, .5); q = np.full((n,2),.5); mode=np.zeros(n); prev=np.zeros(n)
-    data = {c:np.empty((n,t)) for c in ("report","choice","reward","distance0","distance1")}
-    # Participant heterogeneity (not an input), same distribution in all regimes.
-    bias=rng.normal(0,.25,n); temp=rng.lognormal(0,.10,n)
-    hazard,cred,alpha=.03,1.0,.35
+    hminus=BELIEF_RETENTION*h
+    phi=np.zeros_like(hminus)
+    phi[np.arange(len(h)),axis]=SPATIAL_EVIDENCE*evidence
+    hplus=hminus+phi
+    return hminus,hplus
+
+def reinforcement_tensor(B,V,d0,d1,y,pe):
+    """Paper II: C_R-C_0 for Gibbs utility covectors, F=id, beta=1.
+    U0(1)-U0(0) = B+V+1.15*(d0 cosπx-d1 cosπy).
+    Reward intervention r(chosen)=1.15 PE*(1+cosπ coordinate of chosen target),
+    r(other)=0. Choice 0 target is x, choice 1 target is y.
+    Return covariant tensor components (xx,xy,yy).
+    This auxiliary smooth utility is fixed separately from fitted decision logits.
+    """
+    a=1.15*d0[:,None];c=-1.15*d1[:,None]
+    logits=(B+V)[:,None]+a*CX+c*CY
+    gx=a*SX;gy=c*SY
+    p0=expit(logits);w0=p0*(1-p0)
+    e=(1.15*(2*y-1)*pe)[:,None]
+    xhit=(y==0)[:,None];yhit=~xhit
+    logitR=logits+e*(1+xhit*CX+yhit*CY)
+    rx=gx+e*xhit*SX;ry=gy+e*yhit*SY
+    pr=expit(logitR);wr=pr*(1-pr)
+    return np.stack((wr*rx*rx-w0*gx*gx,wr*rx*ry-w0*gx*gy,wr*ry*ry-w0*gy*gy),axis=-1)
+
+def reinforce_projection(B,V,d0,d1,y,pe):
+    T=reinforcement_tensor(B,V,d0,d1,y,pe)
+    return ((T[:,:,0]+T[:,:,2])*.25)@PROJ
+
+def equilibrium_r(B,V,d0,d1,y,pe):
+    return R_COUPLING*reinforce_projection(B,V,d0,d1,y,pe)/(np.pi**2*K2)
+
+def equilibrium_q(h):
+    return Q_COUPLING*info_projection(h)/(np.pi**2*K2)
+
+def arrive(aR,aQ,h,report,axis,evidence,lag):
+    """Report changes m, not g. Evolve during known delay before choice.
+    Exact scalar time step for the frozen flat-source projected response.
+    R decays during report-only delay (no new reinforcement).
+    """
+    hm,hp=report_measure(h,report,axis,evidence)
+    r=RETENTION**(lag[:,None]*K2)
+    eqQ=equilibrium_q(hp)
+    return r*aR,r*aQ+(1-r)*eqQ,hp,eqQ,info_projection(hp)-info_projection(hm)
+
+def advance(aR,aQ,eqR,eqQ):
+    r=RETENTION**K2
+    return r*aR+(1-r)*eqR, r*aQ+(1-r)*eqQ
+
+def limit_mode(a):
+    """Fixed near-flat norm cap, saturating only if ||a||_1 > A_CAP."""
+    norm=np.abs(a).sum(axis=-1,keepdims=True)
+    return a*np.minimum(1,A_CAP/np.maximum(norm,EPS))
+
+def cost_basis(d0,d1):
+    d0sq=d0*d0;d1sq=d1*d1
+    F=2*np.stack([d0sq*np.sinc(d0)-d1sq,d0sq-d1sq*np.sinc(d1),
+                  d0sq*np.sinc(2*d0)-d1sq,d0sq-d1sq*np.sinc(2*d1)],axis=-1)
+    return d0sq-d1sq,F
+
+REF_F=cost_basis(np.array(.65),np.array(.65))[1]
+
+def path_basis(d):
+    x=d[...,None]*NODES
+    return np.stack((np.cos(np.pi*x),np.cos(2*np.pi*x)),axis=-1)
+
+def metric_cost(d0,d1,a,pre=None):
+    """Exact conformal axis-path lengths via 10-point quadrature, squared.
+    Path costs, not a certified global geodesic minimum.
+    """
+    b0,b1=pre if pre is not None else (path_basis(d0),path_basis(d1))
+    u0=a[...,0,None]*b0[...,0]+a[...,2,None]*b0[...,1]+(a[...,1]+a[...,3])[...,None]
+    u1=a[...,1,None]*b1[...,0]+a[...,3,None]*b1[...,1]+(a[...,0]+a[...,2])[...,None]
+    l0=d0*np.sum(np.exp(u0)*WEIGHTS,axis=-1);l1=d1*np.sum(np.exp(u1)*WEIGHTS,axis=-1)
+    return l0*l0-l1*l1
+
+def generate(scenario,n,t,seed):
+    rng=np.random.default_rng(seed);z=rng.integers(0,2,n)
+    bpost=np.full(n,.5);q=np.full((n,2),.5);aR=np.zeros((n,4));aQ=aR.copy();h=np.zeros((n,2));prev=np.zeros(n)
+    data={c:np.empty((n,t)) for c in COLS[2:]}
+    truth_audit=np.empty((n,t),dtype=int)
+    bias=rng.normal(0,.25,n);temperature=rng.lognormal(0,.10,n)
     for j in range(t):
-        if j: z ^= (rng.random(n)<hazard).astype(int)
-        report=np.where(rng.random(n)<.60, np.where(rng.random(n)<REPORT_ACCURACY,z,1-z), -1)
-        common=rng.uniform(.42,.88,n)
-        d0=np.clip(common+rng.normal(0,.10,n),.25,.98)
-        d1=np.clip(common+rng.normal(0,.10,n),.25,.98)
-        b,q=belief_step(bpost,q,report,hazard,cred)
-        base,shape=costs(d0,d1)
-        bd=2*b-1; qd=q[:,1]-q[:,0]
-        if scenario=="Bayesian control": utility=2.4*bd+5*base
-        elif scenario=="RL control": utility=4.5*qd+5*base
-        elif scenario=="History control": utility=1.8*bd+1.6*qd+5*(base+mode*HISTORY_SHAPE)
-        elif scenario=="Geometry control": utility=1.8*bd+1.6*qd+5*(base+mode*shape)
-        else: raise ValueError(scenario)
-        p=expit(bias+temp*utility+.35*prev)
-        choice=(rng.random(n)<p).astype(int)
-        reward=(rng.random(n)<np.where(choice==z,REWARD_ACCURACY,1-REWARD_ACCURACY)).astype(int)
-        for k,v in zip(data,(report,choice,reward,d0,d1)): data[k][:,j]=v
-        bpost,q,mode=update_after(b,q,mode,choice,reward,alpha)
-        prev=2*choice-1
-    return pd.DataFrame({"dataset":scenario,"participant":np.repeat(np.arange(n),t),
-                         "trial":np.tile(np.arange(t),n),
-                         **{k:v.ravel() for k,v in data.items()}}).astype({"report":int,"choice":int,"reward":int})
+        if j:z^=(rng.random(n)<.03).astype(int)
+        active=rng.random(n)<.65
+        reliability=np.where(rng.random(n)<.5,.80,.55)
+        # Assigned credibility deliberately independent of actual source reliability.
+        cred=np.where(rng.random(n)<.5,.65,1.35)
+        copies=np.where(active,np.where(rng.random(n)<.5,1,3),0)
+        report=np.where(active,np.where(rng.random(n)<reliability,z,1-z),-1)
+        axis=rng.integers(0,2,n);lag=rng.choice([0,1,3],n)
+        common=rng.uniform(.33,.90,n);d0=np.clip(common+rng.normal(0,.10,n),.25,.98);d1=np.clip(common+rng.normal(0,.10,n),.25,.98)
+        b,q,evidence=belief_before(bpost,q,report,reliability,cred,copies,.03,1.)
+        ar,aq,h,eqQ,J=arrive(aR,aQ,h,report,axis,evidence,lag)
+        B=2*b-1;V=q[:,1]-q[:,0];base,_=cost_basis(d0,d1)
+        if scenario=="Bayesian control": U=2.4*B+5*base
+        elif scenario=="RL control":U=4.5*V+5*base
+        elif scenario=="History control": U=1.8*B+1.6*V+5*(base+limit_mode(ar+aq)@REF_F)
+        else:
+            a={"Reinforcement geometry":ar,"Rumor geometry":aq,"Dual geometry":ar+aq}[scenario]
+            U=1.8*B+1.6*V+5*metric_cost(d0,d1,limit_mode(a))
+        y=(rng.random(n)<expit(bias+temperature*U+.35*prev)).astype(int)
+        reward=(rng.random(n)<np.where(y==z,.75,.25)).astype(int)
+        bpost,q,pe=feedback(b,q,y,reward,.40)
+        eqR=equilibrium_r(B,V,d0,d1,y,pe)
+        aR,aQ=advance(ar,aq,eqR,eqQ);prev=2*y-1
+        vals=(report,reliability,cred,copies,axis,lag,y,reward,d0,d1)
+        for k,v in zip(data,vals):data[k][:,j]=v
+        truth_audit[:,j]=np.where(report<0,-1,(report==z).astype(int))
+    return pd.DataFrame({"dataset":scenario,"participant":np.repeat(np.arange(n),t),"trial":np.tile(np.arange(t),n),**{k:v.ravel() for k,v in data.items()},"audit_report_truth":truth_audit.ravel()}).astype({k:int for k in ("report","copies","axis","lag","choice","reward")})
 
 def panel(df):
-    """Require balanced panels; sort by participant/trial; validate data."""
-    if df[list(COLS)].isna().any().any(): raise ValueError("Missing data are not supported.")
-    if df.duplicated(["participant","trial"]).any(): raise ValueError("Duplicate participant/trial.")
-    df=df.sort_values(["participant","trial"])
-    ids=df.participant.unique()
-    counts=df.groupby("participant",sort=False).size()
-    if counts.nunique()!=1: raise ValueError("This version requires an equal trial count per participant.")
+    if df[list(COLS)].isna().any().any() or df.duplicated(["participant","trial"]).any():raise ValueError("Missing or duplicate participant/trial")
+    df=df.sort_values(["participant","trial"]);ids=df.participant.unique();counts=df.groupby("participant",sort=False).size()
+    if counts.nunique()!=1:raise ValueError("Balanced complete panels required")
     n,t=len(ids),int(counts.iloc[0])
-    if n<15 or t<20: raise ValueError("Use at least 15 participants and 20 trials per participant.")
-    for c,allowed in [("report",[-1,0,1]),("choice",[0,1]),("reward",[0,1])]:
-        if not df[c].isin(allowed).all(): raise ValueError(f"Bad values in {c}: expected {allowed}")
-    if not np.isfinite(df[["distance0","distance1"]]).all().all() or not ((df[["distance0","distance1"]]>0)&(df[["distance0","distance1"]]<=1)).all().all():
-        raise ValueError("Distances must be finite and in (0,1].")
+    if n<15 or t<20:raise ValueError("Use >=15 participants and >=20 trials")
+    for k,ok in [("report",[-1,0,1]),("axis",[0,1]),("lag",[0,1,3]),("choice",[0,1]),("reward",[0,1]),("copies",[0,1,2,3])]:
+        if not df[k].isin(ok).all():raise ValueError(f"Bad value in {k}")
+    if not ((df.reliability>.5)&(df.reliability<1)&(df.credibility>=0)&(df.credibility<=1.35)).all():raise ValueError("Invalid reliability/credibility")
+    if not ((df.distance0>0)&(df.distance0<=1)&(df.distance1>0)&(df.distance1<=1)).all():raise ValueError("Distances in (0,1] required")
+    if not ((df.report<0)==(df.copies==0)).all():raise ValueError("Copies must be zero iff no report")
     X={k:df[k].to_numpy().reshape(n,t) for k in COLS[2:]}
-    for c in ("report","choice","reward"): X[c]=X[c].astype(int)
-    X["trial"]=df.trial.to_numpy().reshape(n,t)
-    X["ids"]=ids
+    for k in ("report","copies","axis","lag","choice","reward"):X[k]=X[k].astype(int)
+    X["trial"]=df.trial.to_numpy().reshape(n,t);X["ids"]=ids
+    # Optional truth label is ONLY a post-hoc evaluation subgroup, never used by states/design/fit.
+    if "audit_report_truth" in df:
+        if not df.audit_report_truth.isin([-1,0,1]).all(): raise ValueError("Invalid audit truth label")
+        X["audit_report_truth"]=df.audit_report_truth.to_numpy().reshape(n,t)
     return X
 
-def states(X, hazard, credibility, alpha):
-    """Generate causal features teacher-forced by OBSERVED previous choices/rewards.
-    Test is prequential one-step-ahead, not multi-step autonomous rollout.
-    """
-    y=X["choice"]; n,t=y.shape
-    bpost=np.full(n,.5); q=np.full((n,2),.5); a=np.zeros(n)
-    B=np.empty_like(y,dtype=float); R=B.copy(); A=B.copy()
+def states(X,hazard,calib,alpha):
+    """Causal, teacher-forced features, computed before revealing current outcome."""
+    y=X["choice"];n,t=y.shape
+    bp=np.full(n,.5);q=np.full((n,2),.5);ar=np.zeros((n,4));aq=ar.copy();h=np.zeros((n,2))
+    B=np.empty((n,t));V=B.copy();AR=np.empty((n,t,4));AQ=AR.copy()
+    jnorm=np.empty((n,t));tnorm=jnorm.copy()
+    # Feedback updates are causal; projection may be batched only within trial.
     for j in range(t):
-        b,q=belief_step(bpost,q,X["report"][:,j],hazard,credibility)
-        B[:,j]=2*b-1; R[:,j]=q[:,1]-q[:,0]; A[:,j]=a
-        bpost,q,a=update_after(b,q,a,y[:,j],X["reward"][:,j],alpha)
-    assert np.max(np.abs(A))<=A_MAX+1e-10
-    return B,R,A
+        b,q,e=belief_before(bp,q,X["report"][:,j],X["reliability"][:,j],X["credibility"][:,j],X["copies"][:,j],hazard,calib)
+        ar,aq,h,eqQ,J=arrive(ar,aq,h,X["report"][:,j],X["axis"][:,j],e,X["lag"][:,j])
+        B[:,j]=2*b-1;V[:,j]=q[:,1]-q[:,0];AR[:,j]=ar;AQ[:,j]=aq
+        bp,q,pe=feedback(b,q,y[:,j],X["reward"][:,j],alpha)
+        projR=reinforce_projection(B[:,j],V[:,j],X["distance0"][:,j],X["distance1"][:,j],y[:,j],pe)
+        ar,aq=advance(ar,aq,R_COUPLING*projR/(np.pi**2*K2),eqQ)
+        jnorm[:,j]=np.linalg.norm(J,axis=1);tnorm[:,j]=np.linalg.norm(projR,axis=1)
+    return B,V,AR,AQ,jnorm,tnorm
 
-def design(model, st, scale, base, shape, prev):
-    B,R,A=st
-    # Four core models have the SAME fixed utility family where applicable.
-    # Fixed/evolving/control have exactly the same five fitted coefficients.
-    f=[np.ones_like(prev),prev]
-    if model!=MODELS[1]: f.append(B)
-    if model!=MODELS[0]: f.append(R)
-    if model==MODELS[2]: cost=base+scale*A_MAX*shape
-    elif model==MODELS[3]: cost=base+scale*A*shape
-    elif model==MODELS[4]: cost=base+scale*A*HISTORY_SHAPE
-    else: cost=base
-    f.append(cost)
-    return np.stack(f,axis=-1)
+def design(model,st,scales,X,prev,base,F,pre):
+    B,V,AR,AQ,*_=st
+    features=[np.ones_like(prev),prev]
+    if model!=RL: features.append(B)
+    if model!=BAYES:features.append(V)
+    sr,sq=scales
+    if model in (BAYES,RL):cost=base
+    elif model==FIX:
+        a=limit_mode(np.broadcast_to(sr*FIX_R+sq*FIX_Q,AR.shape))
+        cost=metric_cost(X["distance0"],X["distance1"],a,pre)
+    else:
+        a=limit_mode(sr*AR+sq*AQ)
+        if model==HIST:cost=base+a@REF_F
+        elif model==LIN:cost=base+np.sum(a*F,axis=-1)
+        else:cost=metric_cost(X["distance0"],X["distance1"],a,pre)
+    return np.stack(features+[cost],axis=-1)
 
-def logistic_fit(x,y):
-    x=x.reshape(-1,x.shape[-1]); y=y.ravel()
-    def objective(w):
-        z=x@w
-        val=np.mean(np.logaddexp(0,z)-y*z)+.5*RIDGE*np.sum(w[1:]**2)
-        grad=x.T@(expit(z)-y)/len(y)
-        grad[1:]+=RIDGE*w[1:]
-        return val,grad
-    # intercept, perseveration unrestricted; belief/RL and distance-cost positive.
-    bounds=[(None,None),(None,None)]+[(0,None)]*(x.shape[1]-2)
-    fit=minimize(objective,np.zeros(x.shape[1]),method="L-BFGS-B",jac=True,bounds=bounds,
-                 options={"maxiter":150,"ftol":1e-10,"gtol":1e-7})
-    if not fit.success: raise RuntimeError(f"Optimization failed: {fit.message}")
-    return fit.x
+def fit(x,y):
+    x=x.reshape(-1,x.shape[-1]);y=y.ravel()
+    def obj(w):
+        z=x@w;grad=x.T@(expit(z)-y)/len(y);grad[1:]+=RIDGE*w[1:]
+        return np.mean(np.logaddexp(0,z)-y*z)+.5*RIDGE*np.sum(w[1:]**2),grad
+    res=minimize(obj,np.zeros(x.shape[-1]),jac=True,method="L-BFGS-B",bounds=[(None,None)]*2+[(0,None)]*(x.shape[-1]-2),options={"maxiter":150,"ftol":1e-10,"gtol":1e-7})
+    if not res.success:raise RuntimeError(res.message)
+    return res.x
 
-def metrics(y,p,prev):
-    y=y.ravel(); p=p.ravel(); prev=prev.ravel()
-    mask=prev>=0
-    switch=(y[mask]!=prev[mask])
-    sp=np.where(prev[mask]==0,p[mask],1-p[mask])
-    pred=sp>=.5
-    sensitivity=float(np.mean(pred[switch])) if switch.any() else np.nan
-    specificity=float(np.mean(~pred[~switch])) if (~switch).any() else np.nan
-    return {"log_loss":float(logloss(y,p).mean()),"brier":float(np.mean((y-p)**2)),
-            "choice_accuracy":float(np.mean((p>=.5)==y)), "switch_accuracy":float(np.mean(pred==switch)),
-            "switch_balanced_accuracy":float((sensitivity+specificity)/2),
-            "switch_log_loss":float(logloss(switch,sp).mean()),
-            "switch_brier":float(np.mean((switch-sp)**2)),
-            "switch_prevalence":float(switch.mean()),"n_trials":int(len(y)),
-            "n_switch_trials":int(mask.sum())}
+def scores(y,p,prev):
+    y=y.ravel();p=p.ravel();prev=prev.ravel();mask=prev>=0
+    sw=y[mask]!=prev[mask];ps=np.where(prev[mask]==0,p[mask],1-p[mask]);hat=ps>=.5
+    sens=np.mean(hat[sw]) if sw.any() else np.nan;spec=np.mean(~hat[~sw]) if (~sw).any() else np.nan
+    return dict(log_loss=float(ll(y,p).mean()),brier=float(((y-p)**2).mean()),choice_accuracy=float(((p>=.5)==y).mean()),switch_accuracy=float((sw==hat).mean()),switch_balanced_accuracy=float((sens+spec)/2),switch_log_loss=float(ll(sw,ps).mean()),switch_brier=float(((sw-ps)**2).mean()),switch_prevalence=float(sw.mean()),n_trials=len(y),n_switch_trials=int(mask.sum()))
 
-def compare(df, seed, bootstrap, dataset):
-    X=panel(df); y=X["choice"]; n,t=y.shape
-    rng=np.random.default_rng(seed)
-    perm=rng.permutation(n); n_train=n*60//100; n_val=n*20//100
-    tr=perm[:n_train]; va=perm[n_train:n_train+n_val]; te=perm[n_train+n_val:]
-    cut=t*70//100; early=slice(0,cut); late=slice(cut,None)
-    prev=np.column_stack([np.full(n,-1),y[:,:-1]])
-    prev_signed=np.where(prev<0,0,2*prev-1)
-    base,shape=costs(X["distance0"],X["distance1"])
-    cache={theta:states(X,*theta) for theta in STATES}
-    results=[]; predictions={}; configs=[]
-    for model in MODELS:
-        # Same search budget for matched models: 12 state tuples × 5 scales.
-        # Deduplicate unused state parameters in simpler baselines.
-        candidates=[]
-        if model==MODELS[0]:
-            candidates=[(theta,0.0) for theta in STATES if theta[2]==STATES[0][2]]
-        elif model==MODELS[1]:
-            candidates=[(theta,0.0) for theta in STATES if theta[0]==STATES[0][0]]
-        else: candidates=list(product(STATES,SCALES))
-        best=None
-        for theta,s in candidates:
-            f=design(model,cache[theta],s,base,shape,prev_signed)
-            w=logistic_fit(f[tr,early],y[tr,early])
-            val=float(logloss(y[va,early],expit(f[va,early]@w)).mean())
-            if best is None or val<best[0]: best=(val,theta,s)
-        val,theta,s=best
-        f=design(model,cache[theta],s,base,shape,prev_signed)
-        fit_ids=np.concatenate([tr,va])
-        w=logistic_fit(f[fit_ids,early],y[fit_ids,early])
-        p=expit(f@w)
-        k_cont=f.shape[-1]; k_grid=2 if model in MODELS[:2] else 4
-        configs.append({"dataset":dataset,"model":model,"hazard":theta[0] if model!=MODELS[1] else None,
-                        "credibility":theta[1],"learning_rate":theta[2] if model!=MODELS[0] else None,
-                        "metric_or_memory_scale":s if model not in MODELS[:2] else None,
-                        "validation_log_loss":val,"coefficients":w.tolist(),"candidate_count":len(candidates),
-                        "fitted_coefficients":k_cont,"tuned_hyperparameters":k_grid})
-        for name,ids,sl in [("participant-held-out",te,slice(None)),
-                             ("chronological-held-out",fit_ids,late)]:
-            psel=p[ids,sl]; ysel=y[ids,sl]; prv=prev[ids,sl]
-            results.append({"dataset":dataset,"split":name,"model":model,"n_participants":len(ids),
-                            "fitted_coefficients":k_cont,"tuned_hyperparameters":k_grid,
-                            "candidate_count":len(candidates),**metrics(ysel,psel,prv)})
-            predictions[(name,model)]=(ids,sl,psel)
-        print(f"{dataset:18} | {model:26} | val {val:.4f}",flush=True)
-    # Paired participant-cluster bootstrap, not trial-level independent resampling.
+def compare(df,seed,boot,dataset,detail=False):
+    X=panel(df);y=X["choice"];n,t=y.shape
+    rng=np.random.default_rng(seed);perm=rng.permutation(n);ntr=n*60//100;nv=n*20//100
+    tr=perm[:ntr];va=perm[ntr:ntr+nv];te=perm[ntr+nv:];fitids=np.r_[tr,va];cut=t*70//100
+    early=slice(0,cut);late=slice(cut,None)
+    prev=np.column_stack([np.full(n,-1),y[:,:-1]]);prevsign=np.where(prev<0,0,2*prev-1)
+    base,F=cost_basis(X["distance0"],X["distance1"]);pre=(path_basis(X["distance0"]),path_basis(X["distance1"]))
+    cache={theta:states(X,*theta) for theta in STATE_GRID}
+    best={m:None for m in MODELS};nc={m:0 for m in MODELS}
+    # Evaluate evolving metric designs once and share its subset fits with ablations.
+    for theta,st in cache.items():
+        if theta[2]==STATE_GRID[0][2]:
+            m=BAYES;f=design(m,st,(0,0),X,prevsign,base,F,pre);w=fit(f[tr,early],y[tr,early]);val=ll(y[va,early],expit(f[va,early]@w)).mean();nc[m]+=1
+            if best[m] is None or val<best[m][0]:best[m]=(val,theta,(0.,0.))
+        if theta[0]==STATE_GRID[0][0]:
+            m=RL;f=design(m,st,(0,0),X,prevsign,base,F,pre);w=fit(f[tr,early],y[tr,early]);val=ll(y[va,early],expit(f[va,early]@w)).mean();nc[m]+=1
+            if best[m] is None or val<best[m][0]:best[m]=(val,theta,(0.,0.))
+        for s in product(SCALES,repeat=2):
+            for m in MATCHED:
+                f=design(m,st,s,X,prevsign,base,F,pre);w=fit(f[tr,early],y[tr,early]);val=ll(y[va,early],expit(f[va,early]@w)).mean();nc[m]+=1
+                if best[m] is None or val<best[m][0]:best[m]=(val,theta,s)
+                # Same source-subset fit, no additional search advantage.
+                if m==EV:
+                    for abb,allowed in [(RO,s[1]==0),(QO,s[0]==0)]:
+                        if allowed:
+                            nc[abb]+=1
+                            if best[abb] is None or val<best[abb][0]:best[abb]=(val,theta,s)
+    results=[];preds={};configs=[];diagnostics=[];subgroups=[]
+    for m in MODELS:
+        val,theta,s=best[m];st=cache[theta];f=design(m,st,s,X,prevsign,base,F,pre)
+        w=fit(f[fitids,early],y[fitids,early]);p=expit(f@w);kp=2 if m in (BAYES,RL) else 4 if m in MATCHED else 3
+        configs.append(dict(dataset=dataset,model=m,hazard=theta[0] if m!=RL else None,credibility_calibration=theta[1],learning_rate=theta[2] if m!=BAYES else None,reinforcement_scale=s[0],information_scale=s[1],validation_log_loss=float(val),coefficients=w.tolist(),fitted_coefficients=f.shape[-1],tuned_hyperparameters=kp,candidate_count=nc[m]))
+        for split,ids,sl in [("participant-held-out",te,slice(None)),("chronological-held-out",fitids,late)]:
+            pp=p[ids,sl];yy=y[ids,sl];pr=prev[ids,sl]
+            results.append(dict(dataset=dataset,split=split,model=m,n_participants=len(ids),fitted_coefficients=f.shape[-1],tuned_hyperparameters=kp,candidate_count=nc[m],**scores(yy,pp,pr)))
+            preds[(split,m)]=(ids,sl,pp)
+            if split=="participant-held-out":
+                groups=[("all",np.ones_like(yy,dtype=bool)),("report lag 0",(X["report"][ids,sl]>=0)&(X["lag"][ids,sl]==0)),("report lag 3",(X["report"][ids,sl]>=0)&(X["lag"][ids,sl]==3)),("repeated rumor",(X["report"][ids,sl]>=0)&(X["copies"][ids,sl]==3)),("no report",X["report"][ids,sl]<0)]
+                if "audit_report_truth" in X:
+                    groups += [("accurate report (audit only)",X["audit_report_truth"][ids,sl]==1),("false report (audit only)",X["audit_report_truth"][ids,sl]==0)]
+                for label,mask in groups:
+                    if mask.any():subgroups.append(dict(dataset=dataset,model=m,group=label,**scores(yy[mask],pp[mask],pr[mask])))
+        if m==EV:
+            _,_,aR,aQ,J,T=st;raw=s[0]*aR+s[1]*aQ;a=limit_mode(raw)
+            u=a[te]@PHI.T; curvature=np.pi**2*np.exp(-2*u)*((a[te]*K2)@PHI.T)
+            diagnostics.append(dict(dataset=dataset,mean_abs_gaussian_curvature=float(np.abs(curvature).mean()),max_abs_gaussian_curvature=float(np.abs(curvature).max()),reinforcement_scale=s[0],information_scale=s[1],mean_projected_T=float(T[te].mean()),mean_projected_J=float(J[te].mean()),mean_R_mode_norm=float(np.linalg.norm(s[0]*aR[te],axis=-1).mean()),mean_Q_mode_norm=float(np.linalg.norm(s[1]*aQ[te],axis=-1).mean()),max_l1_mode=float(np.abs(a[te]).sum(axis=-1).max()),cap_rate=float((np.abs(raw[te]).sum(axis=-1)>A_CAP).mean()),min_eigenvalue_lower_bound=float(np.exp(-2*np.abs(a[te]).sum(axis=-1).max()))))
+        print(f"  {m:26} validation={val:.4f}, scales={s}, candidates={nc[m]}",flush=True)
     pairs=[]
-    for name in ("participant-held-out","chronological-held-out"):
-        ids,sl,p_e=predictions[(name,MODELS[3])]
-        ref_loss=logloss(y[ids,sl],p_e).mean(axis=1)
-        draws=rng.integers(0,len(ids),(bootstrap,len(ids)))
-        for model in (MODELS[0],MODELS[1],MODELS[2],MODELS[4]):
-            _,_,p=predictions[(name,model)]
-            gain=logloss(y[ids,sl],p).mean(axis=1)-ref_loss
-            low,high=np.quantile(gain[draws].mean(axis=1),[.025,.975])
-            decision=("supports meaningful gain" if low>MIN_GAIN else
-                      "meaningful gain not supported" if high<MIN_GAIN else "inconclusive")
-            pairs.append({"dataset":dataset,"split":name,"baseline":model,"target":MODELS[3],
-                          "log_loss_gain":float(gain.mean()),"ci_low":float(low),"ci_high":float(high),
-                          "min_meaningful_gain":MIN_GAIN,"decision":decision,
-                          "n_participants":len(ids),"bootstrap_draws":bootstrap})
-    # Detailed predictions include split status and exact observed choices, no latent truth.
+    for split in ("participant-held-out","chronological-held-out"):
+        ids,sl,p=preds[(split,EV)];ref=ll(y[ids,sl],p).mean(axis=1);draws=rng.integers(0,len(ids),(boot,len(ids)))
+        for m in MODELS:
+            if m==EV:continue
+            _,_,p0=preds[(split,m)];d=ll(y[ids,sl],p0).mean(axis=1)-ref;lo,hi=np.quantile(d[draws].mean(axis=1),[.025,.975])
+            pairs.append(dict(dataset=dataset,split=split,baseline=m,target=EV,log_loss_gain=float(d.mean()),ci_low=float(lo),ci_high=float(hi),min_meaningful_gain=MIN_GAIN,decision="supports meaningful gain" if lo>MIN_GAIN else "meaningful gain not supported" if hi<MIN_GAIN else "inconclusive",n_participants=len(ids),bootstrap_draws=boot))
     out=[]
-    for (name,model),(ids,sl,p) in predictions.items():
-        nn,tt=p.shape
-        pp=prev[ids,sl]
-        out.append(pd.DataFrame({"dataset":dataset,"split":name,"model":model,
-                          "participant":np.repeat(X["ids"][ids],tt),"trial":X["trial"][ids,sl].ravel(),
-                          "choice":y[ids,sl].ravel(),"p_choice1":p.ravel(),
-                          "previous_choice":pp.ravel(),
-                          "p_switch":np.where(pp<0,np.nan,np.where(pp==0,p,1-p)).ravel()}))
-    return results,pairs,configs,pd.concat(out,ignore_index=True)
+    if detail:
+        for (split,m),(ids,sl,p) in preds.items():
+            nt=p.shape[1];pr=prev[ids,sl]
+            out.append(pd.DataFrame(dict(dataset=dataset,split=split,model=m,participant=np.repeat(X["ids"][ids],nt),trial=X["trial"][ids,sl].ravel(),choice=y[ids,sl].ravel(),p_choice1=p.ravel(),previous_choice=pr.ravel(),p_switch=np.where(pr<0,np.nan,np.where(pr==0,p,1-p)).ravel())))
+    return results,pairs,configs,diagnostics,subgroups,out
 
 def self_test():
-    # Causality: changing current and future outcomes cannot change current prediction.
-    df=generate(SCENARIOS[0],15,25,123); X=panel(df)
-    A=states(X,.03,1,.35)
-    Y={k:v.copy() for k,v in X.items()}
-    Y["choice"][:,10:]=1-Y["choice"][:,10:]
-    Y["reward"][:,10:]=1-Y["reward"][:,10:]
-    B=states(Y,.03,1,.35)
-    for a,b in zip(A,B): np.testing.assert_allclose(a[:,:11],b[:,:11],atol=0,rtol=0)
-    # Zero amplitude gives identical matched feature arrays, all histories same.
-    base,shape=costs(X["distance0"],X["distance1"])
-    prev=np.zeros_like(base)
-    np.testing.assert_array_equal(design(MODELS[2],A,0.,base,shape,prev),
-                                  design(MODELS[3],A,0.,base,shape,prev))
-    np.testing.assert_array_equal(design(MODELS[3],A,0.,base,shape,prev),
-                                  design(MODELS[4],A,0.,base,shape,prev))
-    # Analytical sanity checks on metric and proper scores.
-    assert np.exp(-2*A_MAX*2)>0
-    assert np.allclose(logloss(np.array([1,0]),np.array([.5,.5])),np.log(2))
-    print("Self-tests passed (causality, matched ablation, metric positivity, scoring).")
+    # Exact flat Q projection (quadrature vs analytic), and report jump identity.
+    h=np.array([[.17,-.24],[-.31,.19]])
+    Q=info_tensor_flat(h)
+    np.testing.assert_allclose((Q[:,:,0]+Q[:,:,2])@PROJ/4,info_projection(h),atol=1e-12)
+    phi=np.array([[.11,.23],[-.16,.09]])
+    h1=h+phi;dfx=-h[:,0,None]*SX;dfy=-h[:,1,None]*SY;px=phi[:,0,None]*SX;py=phi[:,1,None]*SY
+    lap_phi=-np.pi**2*(phi[:,0,None]*CX+phi[:,1,None]*CY)
+    iso=-lap_phi+2*(dfx*px+dfy*py)-px*px-py*py
+    J=np.stack((-2*dfx*px+px*px+iso,-dfx*py-dfy*px+px*py,-2*dfy*py+py*py+iso),axis=-1)
+    np.testing.assert_allclose(info_tensor_flat(h1)-Q,J,atol=1e-12)
+    # No reward intervention gives precisely zero tensor.
+    args=(np.array([.3,-.3]),np.array([.1,.2]),np.array([.4,.9]),np.array([.6,.7]),np.array([0,1]))
+    np.testing.assert_allclose(reinforcement_tensor(*args,np.zeros(2)),0,atol=1e-12)
+    # Direct finite expectation for generic covectors verifies covariance formula.
+    p=np.array([.21,.79]);v=np.array([[.2,-.4],[1.2,.6]]);centered=v-p@v
+    np.testing.assert_allclose(np.einsum("i,ij,ik->jk",p,centered,centered),p.prod()*np.outer(v[1]-v[0],v[1]-v[0]))
+    # Report-only event with zero elapsed time does not jump metric.
+    a=np.array([[.1,.02,0,0],[0,0,.05,.02]])
+    ar,aq,*_=arrive(a,a,h,np.array([1,0]),np.array([0,1]),np.array([1.,-1.]),np.zeros(2))
+    np.testing.assert_array_equal(ar,a);np.testing.assert_array_equal(aq,a)
+    # Causal: changing current and future choices/rewards cannot affect pre-choice features.
+    df=generate("Dual geometry",15,25,7);X=panel(df);S=states(X,.03,1.,.4)
+    Y={k:v.copy() for k,v in X.items()};Y["choice"][:,10:]=1-Y["choice"][:,10:];Y["reward"][:,10:]=1-Y["reward"][:,10:]
+    Z=states(Y,.03,1.,.4)
+    for x,z in zip(S[:4],Z[:4]):np.testing.assert_allclose(x[:,:11],z[:,:11],atol=0,rtol=0)
+    base,F=cost_basis(X["distance0"],X["distance1"]);pre=(path_basis(X["distance0"]),path_basis(X["distance1"]))
+    f0=design(FIX,S,(0,0),X,np.zeros_like(base),base,F,pre)
+    for m in MATCHED[1:]:np.testing.assert_allclose(f0,design(m,S,(0,0),X,np.zeros_like(base),base,F,pre),atol=1e-12)
+    # Exact path quadrature and linear comparator agree to first order around flat.
+    d0=np.array([.4,.7]);d1=np.array([.5,.8]);bb,ff=cost_basis(d0,d1);aa=np.array([[.1,.2,-.1,.02],[.2,-.1,.03,.1]])*1e-5
+    np.testing.assert_allclose(metric_cost(d0,d1,aa),bb+np.sum(aa*ff,axis=-1),atol=1e-10,rtol=0)
+    # Deduplicating Bayesian update treats repeated copies of one rumor identically.
+    r=np.array([1,1]);_,_,e=belief_before(np.full(2,.5),np.full((2,2),.5),r,np.array([.8,.8]),np.array([.65,1.35]),np.array([1,3]),.03,"deduplicate")
+    np.testing.assert_array_equal(e[0],e[1])
+    print("Self-tests passed: Q/J, covariance, zero intervention, event continuity, causality, matched null, path derivative, rumor deduplication",flush=True)
 
-def plot_results(res, pairs, path, synthetic=True):
-    held=res[res.split=="participant-held-out"]
-    labels=held.dataset.unique()
-    fig,ax=plt.subplots(1,2,figsize=(13,5.7),layout="constrained")
-    colors=["#7c8ca2","#a0aec0","#e49c48","#16796f","#8e77b5"]
-    x=np.arange(len(labels)); width=.15
-    for i,m in enumerate(MODELS):
-        v=[held[(held.dataset==d)&(held.model==m)].log_loss.iloc[0] for d in labels]
-        ax[0].bar(x+(i-2)*width,v,width,label=m,color=colors[i])
-    ax[0].set_xticks(x,labels,rotation=15,ha="right"); ax[0].set_ylabel("Log loss (nats/trial) ↓")
-    ax[0].set_title("Unseen participants"); ax[0].legend(fontsize=8,loc="upper center",bbox_to_anchor=(.5,-.20),ncol=2,frameon=False)
-    pp=pairs[(pairs.split=="participant-held-out") & pairs.baseline.isin([MODELS[2],MODELS[4]])]
-    for i,m in enumerate([MODELS[2],MODELS[4]]):
-        z=pp.set_index(["dataset","baseline"]).loc[[(d,m) for d in labels]]
-        v=z.log_loss_gain.to_numpy(); lo=z.ci_low.to_numpy(); hi=z.ci_high.to_numpy()
-        ax[1].errorbar(x+(i-.5)*.20,v,yerr=[v-lo,hi-v],marker="o",capsize=4,linestyle="none",color=colors[2+i*2],label=f"vs {m}")
-    ax[1].axhline(0,color="gray",lw=1)
-    ax[1].axhline(MIN_GAIN,color="#16796f",ls="--",lw=1,label="Minimum meaningful gain")
-    ax[1].set_xticks(x,labels,rotation=15,ha="right"); ax[1].set_ylabel("Baseline loss − evolving loss (nats/trial) ↑")
-    ax[1].set_title("Paired participant bootstrap (95% percentile CI)"); ax[1].legend(fontsize=8,loc="upper center",bbox_to_anchor=(.5,-.20),ncol=2,frameon=False)
-    fig.suptitle("Behavioral GIFT: synthetic controls (not human data)" if synthetic else "Behavioral GIFT: predictive benchmark",fontsize=15,fontweight="bold")
-    fig.savefig(path,dpi=170); plt.close(fig)
+def plot_results(r,g,out,synthetic=True):
+    x=r[r.split=="participant-held-out"];s=list(x.dataset.unique())
+    fig,ax=plt.subplots(1,2,figsize=(14,6),layout="constrained")
+    loc=np.arange(len(s));display=[z.replace(" control","\ncontrol").replace(" geometry","\ngeometry") for z in s];width=.16;colors=["#6b7280","#9ca3af","#d97706","#0d9488","#7c3aed","#2563eb"]
+    for i,m in enumerate(MODELS[:6]):
+        v=x[x.model==m].set_index("dataset").loc[s].log_loss
+        ax[0].bar(loc+(i-2.5)*width,v,width,color=colors[i],label=m)
+    ax[0].set_xticks(loc,display,fontsize=9);ax[0].set_ylabel("Held-out log loss (nats/trial)");ax[0].legend(loc="upper center",bbox_to_anchor=(.5,-.20),ncol=2,fontsize=8,frameon=False)
+    for i,m in enumerate((FIX,HIST,LIN,RO,QO)):
+        z=g[(g.split=="participant-held-out")&(g.baseline==m)].set_index("dataset").loc[s];v=z.log_loss_gain.to_numpy()
+        ax[1].errorbar(loc+(i-2)*.13,v,yerr=[v-z.ci_low.to_numpy(),z.ci_high.to_numpy()-v],fmt="o",ms=4,capsize=3,label=m)
+    ax[1].axhline(0,color="gray",lw=1);ax[1].axhline(MIN_GAIN,color="#d97706",ls="--",lw=1,label="Practical threshold")
+    ax[1].set_xticks(loc,display,fontsize=9);ax[1].set_ylabel("Comparator − evolving log loss");ax[1].legend(loc="upper center",bbox_to_anchor=(.5,-.20),ncol=2,fontsize=8,frameon=False)
+    ax[0].set_title("Core comparisons + matched controls");ax[1].set_title("Paired participant bootstrap (95% intervals)")
+    fig.suptitle("GIFT tensor-source benchmark — synthetic controls" if synthetic else "GIFT tensor-source benchmark — external task data",fontsize=15,fontweight="bold");fig.savefig(out,dpi=170);plt.close(fig)
 
 def main():
-    global REPORT_ACCURACY, REWARD_ACCURACY
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--csv",type=Path,help="Optional task-compatible participant data; do not mix synthetic and human data.")
-    ap.add_argument("--out",type=Path,default=Path("gift_benchmark_results"))
-    ap.add_argument("--participants",type=int,default=240)
-    ap.add_argument("--trials",type=int,default=180)
-    ap.add_argument("--seed",type=int,default=20261222)
-    ap.add_argument("--bootstrap",type=int,default=3000)
-    ap.add_argument("--report-accuracy",type=float,default=0.75,help="Task design P(report matches latent state) known before fitting")
-    ap.add_argument("--reward-accuracy",type=float,default=0.75,help="Task design P(reward=1 | choice matches latent state) known before fitting")
-    ap.add_argument("--self-test-only",action="store_true")
-    args=ap.parse_args()
-    REPORT_ACCURACY,REWARD_ACCURACY=args.report_accuracy,args.reward_accuracy
-    if not (.5<REPORT_ACCURACY<1 and .5<REWARD_ACCURACY<1): ap.error("Task accuracies must lie strictly between 0.5 and 1.")
-    if not args.csv and (args.participants<15 or args.trials<20): ap.error("Use >=15 participants and >=20 trials.")
-    self_test()
-    if args.self_test_only: return
-    if args.bootstrap<200: ap.error("--bootstrap must be >=200")
+    ap.add_argument("--csv",type=Path);ap.add_argument("--out",type=Path,default=Path("tensor_results"))
+    ap.add_argument("--participants",type=int,default=180);ap.add_argument("--trials",type=int,default=150)
+    ap.add_argument("--seed",type=int,default=20261225);ap.add_argument("--bootstrap",type=int,default=3000)
+    ap.add_argument("--scenario",choices=SCENARIOS,action="append");ap.add_argument("--self-test-only",action="store_true")
+    ap.add_argument("--save-predictions",action="store_true",help="Write detailed heldout predictions; synthetic inputs always written for generated data")
+    args=ap.parse_args();self_test()
+    if args.self_test_only:return
+    if args.bootstrap<200:ap.error("--bootstrap >=200")
+    if not args.csv and (args.participants<15 or args.trials<20):ap.error("Use >=15 participants and >=20 trials")
     args.out.mkdir(parents=True,exist_ok=True)
     if args.csv:
-        data=pd.read_csv(args.csv)
-        missing=set(COLS)-set(data.columns)
-        if missing: ap.error(f"Missing CSV columns: {sorted(missing)}")
-        if "dataset" not in data: data["dataset"]="External task data"
-        if data["dataset"].isna().any(): ap.error("Missing dataset label.")
-        source="External user-supplied data (provenance not verified)"
+        data=pd.read_csv(args.csv);missing=set(COLS)-set(data.columns)
+        if missing:ap.error(f"Missing CSV columns: {missing}")
+        if "dataset" not in data:data["dataset"]="External task-compatible data"
+        if data["dataset"].isna().any():ap.error("Missing dataset")
     else:
-        data=pd.concat([generate(s,args.participants,args.trials,args.seed+101*i)
-                        for i,s in enumerate(SCENARIOS)],ignore_index=True)
-        data.to_csv(args.out/"synthetic_trials.csv",index=False)
-        source="Synthetic simulation controls; NOT human data."
-    allr=[]; allp=[]; allc=[]; allpred=[]
+        chosen=args.scenario or SCENARIOS
+        data=pd.concat([generate(s,args.participants,args.trials,args.seed+101*SCENARIOS.index(s)) for s in chosen],ignore_index=True)
+        data.to_csv(args.out/"synthetic_trials.csv.gz",index=False,compression={"method":"gzip","mtime":0})
+    out=[[] for _ in range(6)]
     for i,(name,df) in enumerate(data.groupby("dataset",sort=False)):
-        r,p,c,pred=compare(df,args.seed+10000+101*i,args.bootstrap,str(name))
-        allr.extend(r); allp.extend(p); allc.extend(c); allpred.append(pred)
-    res=pd.DataFrame(allr); pairs=pd.DataFrame(allp)
-    res.to_csv(args.out/"metrics.csv",index=False,float_format="%.9f")
-    pairs.to_csv(args.out/"paired_gains.csv",index=False,float_format="%.9f")
-    pd.concat(allpred,ignore_index=True).to_csv(args.out/"heldout_predictions.csv.gz",index=False,compression="gzip")
-    (args.out/"model_configs.json").write_text(json.dumps(allc,indent=2,ensure_ascii=False))
-    meta={"source":source,"seed":args.seed,"bootstrap_draws":args.bootstrap,
-          "split":"60/20/20 participants; early 70% trials fit/select; independent participant test all trials; chronological test last 30% of train+validation participants",
-          "geometry":"single-mode linearized conformal trace projection, first-order squared-distance, not full PDE",
-          "min_meaningful_logloss_gain":MIN_GAIN,"ridge":RIDGE,"rho":RHO,"amplitude_bound":A_MAX,
-          "report_accuracy":REPORT_ACCURACY,"reward_accuracy":REWARD_ACCURACY,
-          "model_order":MODELS}
+        start=time.monotonic();print(f"Starting {name}",flush=True)
+        idx=SCENARIOS.index(name) if not args.csv else i
+        block=compare(df,args.seed+10000+101*idx,args.bootstrap,str(name),args.save_predictions)
+        for a,b in zip(out,block):a.extend(b)
+        print(f"Completed {name} in {time.monotonic()-start:.1f}s",flush=True)
+    r,g,configs,d,sub,pred=out
+    rdf,gdf=pd.DataFrame(r),pd.DataFrame(g)
+    for name,tab in [("metrics",rdf),("paired_gains",gdf),("tensor_diagnostics",pd.DataFrame(d)),("report_subgroups",pd.DataFrame(sub))]:
+        tab.to_csv(args.out/f"{name}.csv",index=False,float_format="%.9f")
+    (args.out/"model_configs.json").write_text(json.dumps(configs,indent=2))
+    if pred:pd.concat(pred,ignore_index=True).to_csv(args.out/"heldout_predictions.csv.gz",index=False,compression={"method":"gzip","mtime":0})
+    meta=dict(source="external task-compatible input, provenance unverified" if args.csv else "synthetic controls only",seed=args.seed,participants_per_regime=args.participants if not args.csv else None,trials_per_regime_participant=args.trials if not args.csv else None,
+      bootstrap=args.bootstrap,core_models=CORE,matched_models=MATCHED,source_ablations=(RO,QO),
+      split="60/20/20 participants; early floor(70%) fit/select; unseen participant and later dev trials; prequential",
+      state_grid=STATE_GRID,source_scales=SCALES,grid_n=GRID_N,retention=RETENTION,q_coupling=Q_COUPLING,r_coupling=R_COUPLING,
+      spatial_evidence=SPATIAL_EVIDENCE,belief_retention=BELIEF_RETENTION,amplitude_cap=A_CAP,ridge=RIDGE,minimum_gain=MIN_GAIN,
+      geometry="four-mode conformal flat-background trace projection with exact flat Q, Gibbs covariance contrast and axis-path quadrature; not full PDE")
     (args.out/"protocol.json").write_text(json.dumps(meta,indent=2))
-    plot_results(res,pairs,args.out/"benchmark.png",synthetic=not args.csv)
-    print("\nPARTICIPANT-HELD-OUT\n"+res[res.split=="participant-held-out"][["dataset","model","log_loss","brier","switch_accuracy","switch_balanced_accuracy"]].to_string(index=False))
-    print("\nPAIRED GAIN VS FIXED AND HISTORY CONTROL\n"+pairs[(pairs.split=="participant-held-out") & pairs.baseline.isin([MODELS[2],MODELS[4]])].to_string(index=False))
-    print(f"\nResults: {args.out.resolve()}")
+    plot_results(rdf,gdf,args.out/"benchmark.png",synthetic=not args.csv)
+    print(rdf[(rdf.split=="participant-held-out")][["dataset","model","log_loss","brier","switch_accuracy","switch_balanced_accuracy"]].to_string(index=False),flush=True)
 
-if __name__=="__main__": main()
+if __name__=="__main__":main()
