@@ -101,7 +101,7 @@ The absolute value of the bracket is at most $0.42/3+0.04=0.18$. Since the updat
 The bound is a property of the selected conformal ansatz, not a nonlinear well-posedness theorem for the field PDE. The approximation discards the trace-free components, other spatial modes, higher-order terms and transport. The sign and strength of the feedback term are coupled to $s$ as a modeling restriction.
 
 \subsection{Metric-dependent choice costs}
-Let the starting state be the origin and define candidate target locations $z_0=(d_0,0)$ and $z_1=(0,d_1)$, with $0<d_j\leq1$. For $0<d_j<1$ the flat straight segment lies inside the coordinate patch; the first variation extends to the limiting boundary case with a one-sided admissible path. The squared length of the flat straight segment is $|z_j|^2$. For a regular near-flat metric and fixed endpoints, the variation of its minimizing energy at $a=0$ is the metric variation integrated along the unperturbed geodesic. Equivalently, in this patch the Euclidean minimizer is the straight line and its first-order path-variation term vanishes by stationarity. Therefore
+Let the starting state be the origin and define candidate target locations $z_0=(d_0,0)$ and $z_1=(0,d_1)$, with $0<d_j\leq1$. For the simulated targets $0.25\leq d_j\leq0.98$ the flat straight segment lies inside the coordinate patch. The squared length of the flat straight segment is $|z_j|^2$. For a regular near-flat metric and fixed endpoints, the variation of its minimizing energy at $a=0$ is the metric variation integrated along the unperturbed geodesic. Equivalently, in this patch the Euclidean minimizer is the straight line and its first-order path-variation term vanishes by stationarity. Therefore
 \begin{equation}
 d_{g(a)}(0,z_j)^2
 = d_j^2+2a d_j^2\int_0^1\psi(\tau z_j)\,d\tau+o(a).
@@ -118,12 +118,12 @@ Here $C_t$ is the approximate negative difference in squared cost between action
 
 \section{Model specification and simulated task}
 \subsection{Observable sequence and state updates}
-At each trial, an unobserved better option $Z_t\in\{0,1\}$ switches with probability $\zeta=0.03$. A report $M_t\in\{-1,0,1\}$ is absent ($-1$) with probability 0.40; otherwise it agrees with $Z_t$ with probability $0.75$. After the observed choice $Y_t$, the reward satisfies
+The initial better option $Z_1\in\{0,1\}$ is uniform. On each subsequent trial it switches with probability $\zeta=0.03$. A report $M_t\in\{-1,0,1\}$ is absent ($-1$) with probability 0.40; otherwise it agrees with $Z_t$ with probability $0.75$. After the observed choice $Y_t$, the reward satisfies
 \[
 \Pr(R_t=1\mid Y_t=Z_t)=0.75,\qquad
 \Pr(R_t=1\mid Y_t\ne Z_t)=0.25.
 \]
-Targets are drawn from a shared uniform distance $D_t\sim U(0.42,0.88)$ plus independent $\mathcal N(0,0.10^2)$ jitter and clipped to $[0.25,0.98]$. Both targets and the report are available before prediction. The latent $Z_t$ is never a predictor. Each participant starts with $b^+_0=1/2$, $q_{0,0}=q_{1,0}=1/2$ and zero mode.
+Draw a common distance $D_t\sim U(0.42,0.88)$ and add independent Gaussian noise with standard deviation 0.10 to each target. Clip the resulting distances to $[0.25,0.98]$. Both targets and the report are available before prediction. The latent state is never a predictor. Initial conditions are $b^+_0=1/2$, $q_{0,0}=q_{1,0}=1/2$ and zero mode.
 
 Define $\ell_p=\log(0.75/0.25)$, credibility $\omega$, estimated hazard $\zeta$, and $I_t=0$ for absent reports, otherwise $I_t=2M_t-1$. Before choice the Bayesian filter computes
 \begin{align}
@@ -293,7 +293,7 @@ Define $\widetilde U_j(t)=U_j(t)-\alpha d_{g_t}(x_t,z_j)^2$. Substitution gives 
 This proposition does not say that the geometric parameterization has no scientific value. It can yield structural restrictions, more compact representations and potentially transferable predictions. However, a win against \UH{} tests a restricted nongeometric history control, not the unrestricted, observationally equivalent utility class. Behavior alone cannot uniquely establish intrinsic curvature without independent constraints on metric measurement, allowed observation models and competing utilities.
 
 \subsection{Limitations and empirical falsification}
-The conformal projection is a deliberately low-dimensional approximation, not an integration of the full coupled tensor PDE. Metric positivity is enforced by the ansatz; it does not validate general field stability. The first-order distance expansion is not numerically certified at finite mode amplitudes. The spatial measure mapping, source closure, metric scale, damping and action locations are imposed; the report reliability and reward likelihood are known by simulation design. Hyperparameter selection is restricted to small grids, and pooled coefficients overlook heterogeneity. The participant bootstrap conditions on a single trained model in each run. Binary switching accuracy is not independent from choice accuracy; multi-action behavioral trajectories and delayed report-only responses are not tested. Furthermore, the CPU-readable simulation data do not constitute a study involving human subjects.
+The conformal projection is a deliberately low-dimensional approximation, not an integration of the full coupled tensor PDE. Metric positivity is enforced by the ansatz; it does not validate general field stability. The first-order distance expansion is not numerically certified at finite mode amplitudes. The spatial measure mapping, source closure, metric scale, damping and action locations are imposed; the report reliability and reward likelihood are known by simulation design. Hyperparameter selection is restricted to small grids, and pooled coefficients overlook heterogeneity. The participant bootstrap conditions on a single trained model in each run. Binary switching accuracy is not independent from choice accuracy; multi-action behavioral trajectories and delayed report-only responses are not tested. Furthermore, the simulation data do not constitute a study involving human subjects.
 
 A prospective human study should randomize report reliability, target directions and distances, and timing of reward feedback; elicit beliefs before and after reports; and collect choices at multiple lags with report-only and feedback-only blocks. The mapping from stimuli and reports to observable interaction coordinates should be calibrated independently rather than inferred solely from the evaluated decisions. Predeclare a meaningful log-loss improvement, parameter grids, splits, and the two matched contrasts. Include hierarchical Bayesian and contextual RL baselines, history-by-target utility interactions, frozen/equal-weight and richer geometric ablations, as well as calibrated measurement uncertainty. In addition to held-out subjects, test a genuinely new task in which the geometry imposes transfer restrictions on predictions. The hypothesis of meaningful incremental predictive value can be challenged when upper uncertainty bounds fall below the prespecified threshold. Such evidence would still support a predictive representation, rather than uniquely prove the geometry's psychological reality.
 
@@ -306,7 +306,7 @@ The Python implementation, dependency specification, numerical result tables, pa
 \section*{Research status}
 This manuscript reports synthetic computational work and is not peer reviewed. No human participants were recruited or observed. The manuscript is prepared for author review; mathematical restrictions and experimental settings are documented explicitly to facilitate independent replication.
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{9}\raggedright
 \bibitem{pinmook}
 C. Pinmook, \emph{The Variational Origin of an Information Tensor: Unequal Perelman Weights, Curvature Response, and Linear Stability}. GIFT Paper V, research manuscript, December 2026, Eq.~(6) and Section~6.4. Unpublished manuscript.
 \bibitem{perelman}

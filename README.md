@@ -6,7 +6,7 @@ Computational research companion to **Can Evolving Interaction Geometry Improve 
 
 ## Manuscript and numerical results
 
-- [Academic manuscript (LaTeX source)](paper/GIFT_Computational_Validation.tex)
+- [Academic manuscript (LaTeX source)](paper/GIFT_Computational_Validation.tex) and [compiled PDF](paper/GIFT_Computational_Validation.pdf)
 - [Research report (Thai)](GIFT_Benchmark_Report.md)
 - [Participant-held-out and chronological-held-out metrics](results/metrics.csv)
 - [Paired bootstrap contrasts](results/paired_gains.csv)
