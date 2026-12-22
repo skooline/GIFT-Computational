@@ -1,0 +1,20 @@
+{
+  "source": "Synthetic simulation controls; NOT human data.",
+  "seed": 20261224,
+  "bootstrap_draws": 3000,
+  "split": "60/20/20 participants; early 70% trials fit/select; independent participant test all trials; chronological test last 30% of train+validation participants",
+  "geometry": "single-mode linearized conformal trace projection, first-order squared-distance, not full PDE",
+  "min_meaningful_logloss_gain": 0.005,
+  "ridge": 0.001,
+  "rho": 0.83,
+  "amplitude_bound": 0.18,
+  "report_accuracy": 0.75,
+  "reward_accuracy": 0.75,
+  "model_order": [
+    "Bayesian Learning",
+    "Reinforcement Learning",
+    "GIFT Fixed Metric",
+    "GIFT Evolving Metric",
+    "Utility + History control"
+  ]
+}

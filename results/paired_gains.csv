@@ -1,0 +1,33 @@
+dataset,split,baseline,target,log_loss_gain,ci_low,ci_high,min_meaningful_gain,decision,n_participants,bootstrap_draws
+Bayesian control,participant-held-out,Bayesian Learning,GIFT Evolving Metric,-0.000103068,-0.000381386,0.000179619,0.005000000,meaningful gain not supported,48,3000
+Bayesian control,participant-held-out,Reinforcement Learning,GIFT Evolving Metric,0.023869985,0.019593725,0.028052984,0.005000000,supports meaningful gain,48,3000
+Bayesian control,participant-held-out,GIFT Fixed Metric,GIFT Evolving Metric,0.000000000,0.000000000,0.000000000,0.005000000,meaningful gain not supported,48,3000
+Bayesian control,participant-held-out,Utility + History control,GIFT Evolving Metric,0.000000000,0.000000000,0.000000000,0.005000000,meaningful gain not supported,48,3000
+Bayesian control,chronological-held-out,Bayesian Learning,GIFT Evolving Metric,-0.000235873,-0.000554863,0.000068105,0.005000000,meaningful gain not supported,192,3000
+Bayesian control,chronological-held-out,Reinforcement Learning,GIFT Evolving Metric,0.025110827,0.021263591,0.028869726,0.005000000,supports meaningful gain,192,3000
+Bayesian control,chronological-held-out,GIFT Fixed Metric,GIFT Evolving Metric,0.000000000,0.000000000,0.000000000,0.005000000,meaningful gain not supported,192,3000
+Bayesian control,chronological-held-out,Utility + History control,GIFT Evolving Metric,0.000000000,0.000000000,0.000000000,0.005000000,meaningful gain not supported,192,3000
+RL control,participant-held-out,Bayesian Learning,GIFT Evolving Metric,0.010650814,0.008668731,0.012569522,0.005000000,supports meaningful gain,48,3000
+RL control,participant-held-out,Reinforcement Learning,GIFT Evolving Metric,-0.002510111,-0.003606724,-0.001412494,0.005000000,meaningful gain not supported,48,3000
+RL control,participant-held-out,GIFT Fixed Metric,GIFT Evolving Metric,0.000000000,0.000000000,0.000000000,0.005000000,meaningful gain not supported,48,3000
+RL control,participant-held-out,Utility + History control,GIFT Evolving Metric,0.001736502,0.001008600,0.002446897,0.005000000,meaningful gain not supported,48,3000
+RL control,chronological-held-out,Bayesian Learning,GIFT Evolving Metric,0.008166736,0.006535473,0.009775241,0.005000000,supports meaningful gain,192,3000
+RL control,chronological-held-out,Reinforcement Learning,GIFT Evolving Metric,-0.000281233,-0.001269347,0.000722621,0.005000000,meaningful gain not supported,192,3000
+RL control,chronological-held-out,GIFT Fixed Metric,GIFT Evolving Metric,0.000000000,0.000000000,0.000000000,0.005000000,meaningful gain not supported,192,3000
+RL control,chronological-held-out,Utility + History control,GIFT Evolving Metric,0.001268853,0.000636525,0.001876554,0.005000000,meaningful gain not supported,192,3000
+History control,participant-held-out,Bayesian Learning,GIFT Evolving Metric,0.000056308,-0.000890431,0.000941136,0.005000000,meaningful gain not supported,48,3000
+History control,participant-held-out,Reinforcement Learning,GIFT Evolving Metric,0.012142166,0.009035339,0.015285850,0.005000000,supports meaningful gain,48,3000
+History control,participant-held-out,GIFT Fixed Metric,GIFT Evolving Metric,0.000000000,0.000000000,0.000000000,0.005000000,meaningful gain not supported,48,3000
+History control,participant-held-out,Utility + History control,GIFT Evolving Metric,-0.003828466,-0.006097424,-0.001396126,0.005000000,meaningful gain not supported,48,3000
+History control,chronological-held-out,Bayesian Learning,GIFT Evolving Metric,0.001422039,0.000610782,0.002257491,0.005000000,meaningful gain not supported,192,3000
+History control,chronological-held-out,Reinforcement Learning,GIFT Evolving Metric,0.009702187,0.007127550,0.012427381,0.005000000,supports meaningful gain,192,3000
+History control,chronological-held-out,GIFT Fixed Metric,GIFT Evolving Metric,0.000000000,0.000000000,0.000000000,0.005000000,meaningful gain not supported,192,3000
+History control,chronological-held-out,Utility + History control,GIFT Evolving Metric,-0.002011373,-0.003707958,-0.000412338,0.005000000,meaningful gain not supported,192,3000
+Geometry control,participant-held-out,Bayesian Learning,GIFT Evolving Metric,0.014691963,0.011176225,0.018049759,0.005000000,supports meaningful gain,48,3000
+Geometry control,participant-held-out,Reinforcement Learning,GIFT Evolving Metric,0.023831581,0.019596152,0.027979536,0.005000000,supports meaningful gain,48,3000
+Geometry control,participant-held-out,GIFT Fixed Metric,GIFT Evolving Metric,0.014078629,0.010695769,0.017390372,0.005000000,supports meaningful gain,48,3000
+Geometry control,participant-held-out,Utility + History control,GIFT Evolving Metric,0.012327570,0.009311943,0.015343276,0.005000000,supports meaningful gain,48,3000
+Geometry control,chronological-held-out,Bayesian Learning,GIFT Evolving Metric,0.016953729,0.013895933,0.020149250,0.005000000,supports meaningful gain,192,3000
+Geometry control,chronological-held-out,Reinforcement Learning,GIFT Evolving Metric,0.024990250,0.021179288,0.028757070,0.005000000,supports meaningful gain,192,3000
+Geometry control,chronological-held-out,GIFT Fixed Metric,GIFT Evolving Metric,0.015996014,0.012980749,0.019129594,0.005000000,supports meaningful gain,192,3000
+Geometry control,chronological-held-out,Utility + History control,GIFT Evolving Metric,0.013805539,0.011004196,0.016624775,0.005000000,supports meaningful gain,192,3000

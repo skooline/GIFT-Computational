@@ -1,0 +1,14 @@
+[
+  {
+    "filename": "synthetic_trials.csv",
+    "bytes": 11391610,
+    "sha256_of_original_run": "8a4689b02006d43024fe06ebb6eaeddbb70e47f76ff0e2ce4e26eefc3f0f4516",
+    "note": "Regenerate using gift_benchmark.py --seed 20261222. Gzip header timestamp may differ; numeric results should be compared with tolerance across versions."
+  },
+  {
+    "filename": "heldout_predictions.csv.gz",
+    "bytes": 7457474,
+    "sha256_of_original_run": "974bf9aed21b245104a3fa95834dc7b9dcafe33c16b59a8bddf4deb9394cdadf",
+    "note": "Regenerate using gift_benchmark.py --seed 20261222. Gzip header timestamp may differ; numeric results should be compared with tolerance across versions."
+  }
+]

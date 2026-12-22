@@ -1,0 +1,374 @@
+[
+  {
+    "dataset": "Bayesian control",
+    "model": "Bayesian Learning",
+    "hazard": 0.03,
+    "credibility": 1.0,
+    "learning_rate": null,
+    "metric_or_memory_scale": null,
+    "validation_log_loss": 0.37266034964806866,
+    "coefficients": [
+      0.012489581289908507,
+      0.36622250189203565,
+      2.144598794974126,
+      3.7243982867271734
+    ],
+    "candidate_count": 4,
+    "fitted_coefficients": 4,
+    "tuned_hyperparameters": 2
+  },
+  {
+    "dataset": "Bayesian control",
+    "model": "Reinforcement Learning",
+    "hazard": null,
+    "credibility": 1.0,
+    "learning_rate": 0.15,
+    "metric_or_memory_scale": null,
+    "validation_log_loss": 0.3972629538412607,
+    "coefficients": [
+      -0.011679594721297898,
+      0.5373743852520346,
+      4.653330588768337,
+      3.3732054196846253
+    ],
+    "candidate_count": 6,
+    "fitted_coefficients": 4,
+    "tuned_hyperparameters": 2
+  },
+  {
+    "dataset": "Bayesian control",
+    "model": "GIFT Fixed Metric",
+    "hazard": 0.03,
+    "credibility": 1.0,
+    "learning_rate": 0.15,
+    "metric_or_memory_scale": 0.0,
+    "validation_log_loss": 0.3726260077294524,
+    "coefficients": [
+      0.011881460805503279,
+      0.3627400760985349,
+      2.011478396840138,
+      0.38397283463956783,
+      3.726673338091224
+    ],
+    "candidate_count": 60,
+    "fitted_coefficients": 5,
+    "tuned_hyperparameters": 4
+  },
+  {
+    "dataset": "Bayesian control",
+    "model": "GIFT Evolving Metric",
+    "hazard": 0.03,
+    "credibility": 1.0,
+    "learning_rate": 0.15,
+    "metric_or_memory_scale": 0.0,
+    "validation_log_loss": 0.3726260077294524,
+    "coefficients": [
+      0.011881460805503279,
+      0.3627400760985349,
+      2.011478396840138,
+      0.38397283463956783,
+      3.726673338091224
+    ],
+    "candidate_count": 60,
+    "fitted_coefficients": 5,
+    "tuned_hyperparameters": 4
+  },
+  {
+    "dataset": "Bayesian control",
+    "model": "Utility + History control",
+    "hazard": 0.03,
+    "credibility": 1.0,
+    "learning_rate": 0.15,
+    "metric_or_memory_scale": 0.0,
+    "validation_log_loss": 0.3726260077294524,
+    "coefficients": [
+      0.011881460805503279,
+      0.3627400760985349,
+      2.011478396840138,
+      0.38397283463956783,
+      3.726673338091224
+    ],
+    "candidate_count": 60,
+    "fitted_coefficients": 5,
+    "tuned_hyperparameters": 4
+  },
+  {
+    "dataset": "RL control",
+    "model": "Bayesian Learning",
+    "hazard": 0.08,
+    "credibility": 0.65,
+    "learning_rate": null,
+    "metric_or_memory_scale": null,
+    "validation_log_loss": 0.4395970657029383,
+    "coefficients": [
+      0.024388240399437867,
+      0.47281307202227,
+      2.114093926245147,
+      3.6862667930379938
+    ],
+    "candidate_count": 4,
+    "fitted_coefficients": 4,
+    "tuned_hyperparameters": 2
+  },
+  {
+    "dataset": "RL control",
+    "model": "Reinforcement Learning",
+    "hazard": null,
+    "credibility": 1.0,
+    "learning_rate": 0.35,
+    "metric_or_memory_scale": null,
+    "validation_log_loss": 0.43026024970040133,
+    "coefficients": [
+      0.0302896166584507,
+      0.40594716468464404,
+      3.8713000962211437,
+      3.6363424385928886
+    ],
+    "candidate_count": 6,
+    "fitted_coefficients": 4,
+    "tuned_hyperparameters": 2
+  },
+  {
+    "dataset": "RL control",
+    "model": "GIFT Fixed Metric",
+    "hazard": 0.03,
+    "credibility": 1.0,
+    "learning_rate": 0.35,
+    "metric_or_memory_scale": 0.0,
+    "validation_log_loss": 0.429475206523315,
+    "coefficients": [
+      0.02652753450720951,
+      0.38458358646815716,
+      0.5376994322171994,
+      2.834849825202628,
+      3.7009224155656835
+    ],
+    "candidate_count": 60,
+    "fitted_coefficients": 5,
+    "tuned_hyperparameters": 4
+  },
+  {
+    "dataset": "RL control",
+    "model": "GIFT Evolving Metric",
+    "hazard": 0.03,
+    "credibility": 1.0,
+    "learning_rate": 0.35,
+    "metric_or_memory_scale": 0.0,
+    "validation_log_loss": 0.429475206523315,
+    "coefficients": [
+      0.02652753450720951,
+      0.38458358646815716,
+      0.5376994322171994,
+      2.834849825202628,
+      3.7009224155656835
+    ],
+    "candidate_count": 60,
+    "fitted_coefficients": 5,
+    "tuned_hyperparameters": 4
+  },
+  {
+    "dataset": "RL control",
+    "model": "Utility + History control",
+    "hazard": 0.03,
+    "credibility": 1.0,
+    "learning_rate": 0.35,
+    "metric_or_memory_scale": 0.0,
+    "validation_log_loss": 0.429475206523315,
+    "coefficients": [
+      0.02652753450720951,
+      0.38458358646815716,
+      0.5376994322171994,
+      2.834849825202628,
+      3.7009224155656835
+    ],
+    "candidate_count": 60,
+    "fitted_coefficients": 5,
+    "tuned_hyperparameters": 4
+  },
+  {
+    "dataset": "History control",
+    "model": "Bayesian Learning",
+    "hazard": 0.08,
+    "credibility": 1.0,
+    "learning_rate": null,
+    "metric_or_memory_scale": null,
+    "validation_log_loss": 0.4113893927454781,
+    "coefficients": [
+      -0.0008407119022282541,
+      0.3971800790200831,
+      2.129406554686012,
+      3.9247234883412556
+    ],
+    "candidate_count": 4,
+    "fitted_coefficients": 4,
+    "tuned_hyperparameters": 2
+  },
+  {
+    "dataset": "History control",
+    "model": "Reinforcement Learning",
+    "hazard": null,
+    "credibility": 1.0,
+    "learning_rate": 0.35,
+    "metric_or_memory_scale": null,
+    "validation_log_loss": 0.41810900444996757,
+    "coefficients": [
+      -0.005567783144511429,
+      0.38789346608755093,
+      3.7121435003945242,
+      3.7315405272768953
+    ],
+    "candidate_count": 6,
+    "fitted_coefficients": 4,
+    "tuned_hyperparameters": 2
+  },
+  {
+    "dataset": "History control",
+    "model": "GIFT Fixed Metric",
+    "hazard": 0.03,
+    "credibility": 1.0,
+    "learning_rate": 0.55,
+    "metric_or_memory_scale": 0.0,
+    "validation_log_loss": 0.40884104270703037,
+    "coefficients": [
+      0.002549729344004788,
+      0.30134476357600276,
+      1.295606696559017,
+      1.180339600436536,
+      3.941228397096748
+    ],
+    "candidate_count": 60,
+    "fitted_coefficients": 5,
+    "tuned_hyperparameters": 4
+  },
+  {
+    "dataset": "History control",
+    "model": "GIFT Evolving Metric",
+    "hazard": 0.03,
+    "credibility": 1.0,
+    "learning_rate": 0.55,
+    "metric_or_memory_scale": 0.5,
+    "validation_log_loss": 0.4086632981967288,
+    "coefficients": [
+      0.00023880087451423162,
+      0.31819989636747026,
+      1.5562286786980888,
+      1.1172020196165797,
+      3.8036014334921138
+    ],
+    "candidate_count": 60,
+    "fitted_coefficients": 5,
+    "tuned_hyperparameters": 4
+  },
+  {
+    "dataset": "History control",
+    "model": "Utility + History control",
+    "hazard": 0.03,
+    "credibility": 1.0,
+    "learning_rate": 0.35,
+    "metric_or_memory_scale": 1.0,
+    "validation_log_loss": 0.4057739922659755,
+    "coefficients": [
+      -0.0011308292422421463,
+      0.3253399143466336,
+      1.6714068383906575,
+      1.3625921402935046,
+      4.002479521788857
+    ],
+    "candidate_count": 60,
+    "fitted_coefficients": 5,
+    "tuned_hyperparameters": 4
+  },
+  {
+    "dataset": "Geometry control",
+    "model": "Bayesian Learning",
+    "hazard": 0.08,
+    "credibility": 0.65,
+    "learning_rate": null,
+    "metric_or_memory_scale": null,
+    "validation_log_loss": 0.44203696289144495,
+    "coefficients": [
+      -0.003402674947614517,
+      0.3466430714073989,
+      2.0342590523533026,
+      3.8834653609951926
+    ],
+    "candidate_count": 4,
+    "fitted_coefficients": 4,
+    "tuned_hyperparameters": 2
+  },
+  {
+    "dataset": "Geometry control",
+    "model": "Reinforcement Learning",
+    "hazard": null,
+    "credibility": 1.0,
+    "learning_rate": 0.35,
+    "metric_or_memory_scale": null,
+    "validation_log_loss": 0.4497375870209031,
+    "coefficients": [
+      0.0008610706067057798,
+      0.36749514278829226,
+      3.34437560964839,
+      3.7738774299076803
+    ],
+    "candidate_count": 6,
+    "fitted_coefficients": 4,
+    "tuned_hyperparameters": 2
+  },
+  {
+    "dataset": "Geometry control",
+    "model": "GIFT Fixed Metric",
+    "hazard": 0.08,
+    "credibility": 1.0,
+    "learning_rate": 0.35,
+    "metric_or_memory_scale": 0.0,
+    "validation_log_loss": 0.4411869050399909,
+    "coefficients": [
+      -0.0018188290649212087,
+      0.3430508181757936,
+      1.4952378412546738,
+      0.8976368762796487,
+      3.9155195604174318
+    ],
+    "candidate_count": 60,
+    "fitted_coefficients": 5,
+    "tuned_hyperparameters": 4
+  },
+  {
+    "dataset": "Geometry control",
+    "model": "GIFT Evolving Metric",
+    "hazard": 0.03,
+    "credibility": 1.0,
+    "learning_rate": 0.35,
+    "metric_or_memory_scale": 1.0,
+    "validation_log_loss": 0.429009653524127,
+    "coefficients": [
+      -0.0012423003768954426,
+      0.3215688088896524,
+      1.6602287086282614,
+      1.2937714398345068,
+      3.9252874979192125
+    ],
+    "candidate_count": 60,
+    "fitted_coefficients": 5,
+    "tuned_hyperparameters": 4
+  },
+  {
+    "dataset": "Geometry control",
+    "model": "Utility + History control",
+    "hazard": 0.03,
+    "credibility": 1.0,
+    "learning_rate": 0.35,
+    "metric_or_memory_scale": 1.0,
+    "validation_log_loss": 0.4386751453809767,
+    "coefficients": [
+      -0.0008269270428989015,
+      0.31025835800524687,
+      1.5681384025465306,
+      1.2156354771213786,
+      3.983550752755379
+    ],
+    "candidate_count": 60,
+    "fitted_coefficients": 5,
+    "tuned_hyperparameters": 4
+  }
+]

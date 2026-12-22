@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+runs/
+gift_benchmark_results/
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
