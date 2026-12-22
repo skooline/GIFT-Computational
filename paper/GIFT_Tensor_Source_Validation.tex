@@ -1,0 +1,219 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=25mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,graphicx,microtype}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../results/tensor_v2/}{results/tensor_v2/}}
+\newtheorem{proposition}{Proposition}
+\newcommand{\Ric}{\operatorname{Ric}}
+\newcommand{\tr}{\operatorname{tr}}
+\title{\bfseries Reinforcement and Rumor-Induced Information in Evolving Interaction Geometry\\[0.4em]\large A Matched Synthetic Predictive Benchmark of GIFT}
+\author{Chewin Pinmook}
+\date{22 December 2026\\\small Research manuscript for author review; synthetic study}
+\begin{document}
+\maketitle
+\begin{abstract}
+We test whether experience-dependent interaction geometry contributes incremental predictive information beyond belief and utility learning. A four-mode conformal reduction of Geometric Interaction Field Theory (GIFT) incorporates a Gibbs covariance-contrast reinforcement source and a report-induced information tensor. Rumors may be inaccurate, repeatedly received, and subjectively credible, and are temporally separated from reinforcement feedback. Six synthetic data-generating regimes are examined with three independent final simulation seeds, comprising 486,000 simulated observations. Four core models (Bayesian learning, reinforcement learning, fixed-metric GIFT and evolving-metric GIFT) are evaluated alongside two complexity-matched nongeometric utility controls and two tensor-source ablations. In the dual-source geometry regime of the primary seed, the held-out log loss of evolving GIFT is 0.361887, compared with 0.362889 for fixed GIFT and 0.361916 for a matched linear history--target utility. The fixed-to-evolving gain is 0.001002 nats per trial (participant-bootstrap 95\% interval $[-0.000300,0.002349]$); the two matched models have identical raw switch accuracy (85.61\%). The information-only ablation closely approximates the dual-source model under the specified calibration. Across all final seeds and matched comparisons, no participant-held-out interval supports a gain of practical magnitude (0.005 nats per trial). This result does not establish meaningful incremental geometric superiority, even in the specified geometry-positive controls. The study uses no human observations and does not falsify the general GIFT field theory.
+\end{abstract}
+\noindent\textbf{Keywords:} geometric interaction field theory; reinforcement tensor; information tensor; rumors; computational behavioral science; predictive validation.
+
+\section{Motivation and hypothesis}
+Bayesian and reinforcement learning update beliefs and learned values, respectively \cite{bissiri,sutton,daw}. GIFT additionally proposes that interactions change the metric that structures subsequent evaluations \cite{gift2,gift5}. The primary hypothesis is conditional and predictive: for a common observation stream, a model with experience-dependent geometry should yield lower held-out log loss than both a fixed-metric model and comparably parameterized nongeometric alternatives. Rumors provide a test case where information arrives before any reward; perceived evidence need not equal verified truth. We distinguish prediction of behavioral choices following rumors from prediction of rumor generation or propagation, which is not modeled here.
+
+This study replaces the scalar source proxies of the earlier computational benchmark \cite{gift1bench}. It uses a different simulator, source parameterization, and model family, so effect sizes from the two versions are not directly comparable. Positive controls share the reduced geometric mechanism by design; recovery of that mechanism is not independent empirical evidence.
+
+\section{Mathematical model}
+The reference field law of Paper V is
+\begin{equation}
+ \partial_tg-\mathcal L_Vg+2D_*\Ric(g)=\kappa T^{(R)}+\lambda Q[g,m],
+ \qquad \lambda=2D_*(1-\eta).
+\label{eq:field}
+\end{equation}
+The numerical implementation below is a restricted flat-reference Galerkin closure rather than a solver of \eqref{eq:field}.
+
+\subsection{Gibbs covariance reinforcement}
+Let $p_s(j\mid x)\propto \exp(U_s(x,j))$, where $s=0,R$, $U_R=U_0+r$, and the interaction map is the identity. Define
+\begin{equation}
+ C_s=\mathbb E_{p_s}[(dU_s-\mathbb E_{p_s}dU_s)^{\otimes2}],
+ \qquad T^{(R)}=C_R-C_0.
+\end{equation}
+For binary choice with $p_s=p_s(1\mid x)$, writing $v_j=dU_s(j)$ gives
+$ v_1-\mathbb E v=(1-p_s)(v_1-v_0)$ and $v_0-\mathbb E v=-p_s(v_1-v_0)$, so
+\begin{equation}
+ C_s=p_s(1-p_s)\,d\Delta U_s\otimes d\Delta U_s,
+ \qquad \Delta U_s=U_s(1)-U_s(0).
+\end{equation}
+On $\Omega=[-1,1]^2$, the auxiliary source utility contrast is
+\begin{align}
+ \Delta U_0 &= B_t+V_t+1.15(d_0\cos\pi x-d_1\cos\pi y),\\
+ \Delta r &=(2Y_t-1)1.15(R_t-q_{Y_t,t})(1+\cos\pi x_{Y_t}),
+\end{align}
+where $x_0=x,x_1=y$, $B_t$ and $V_t$ are pre-choice belief and learned-value contrasts, $d_j$ is the target distance, $Y_t$ the observed action, $R_t$ feedback and $q_{Y_t,t}$ the pre-feedback value. The intervention is a specified smooth mapping from reward prediction error to utility, not an identification of prediction error with the tensor. The program computes all three symmetric tensor components on an $8\times8$ spatial quadrature grid; if $r=0$, the covariance contrast vanishes.
+
+\subsection{Rumor-induced information}
+A report $M_t\in\{0,1\}$ can be false. Its objective reliability $\rho$, credibility $c$, and repeated-copy count $n$ determine perceived evidence
+\begin{equation}
+ E_t=\omega c n (2M_t-1)\log\frac{\rho}{1-\rho}.
+\end{equation}
+Normative deduplication is also a candidate policy (one copy, unit credibility and unit calibration); repeated copies otherwise act as subjective power likelihood. In the flat reference, the spatial measure and its update are
+\begin{equation}
+ dm\propto e^{H}dxdy,\quad H=h_x\cos\pi x+h_y\cos\pi y,
+ \qquad dm^+=Z^{-1}e^{\phi}dm^-,\quad
+ \phi=0.12 E_t\cos(\pi x_{\rm axis}).
+\end{equation}
+The state $h$ decays by 0.48 before each report event. With $f=-H+\mathrm{const}$, the flat-reference tensor of Paper V is
+\begin{equation}
+ Q[f]=df\otimes df+(\Delta_0 f-|\nabla_0f|^2)I.
+\end{equation}
+Expanding $Q[f-\phi]-Q[f]$ yields
+\begin{align}
+ J={}&-df\otimes d\phi-d\phi\otimes df+d\phi\otimes d\phi\nonumber\\
+ &+(-\Delta_0\phi+2\langle df,d\phi\rangle-|\nabla_0\phi|^2)I .
+\end{align}
+Thus the tensor jump depends only on the prior state and received evidence at a fixed metric, not a truth label. The report changes the measure immediately; the metric is continuous at reception and evolves during the report-to-choice delay. No reward is supplied during this delay.
+
+\subsection{Conformal projection and metric costs}
+Let $\psi=(\cos\pi x,\cos\pi y,\cos2\pi x,\cos2\pi y)$, $k^2=(1,1,4,4)$ and $g=e^{2u}I$, $u=a\cdot\psi$. The flat-reference trace projections of the covariant sources, normalized as the coefficients of $\tr_I(T)/4$ and $\tr_I(Q)/4$, are denoted $P_R$ and $P_Q$. Orthogonality of the Fourier modes and the identity $\sin^2 z=(1-\cos2z)/2$ give
+\[
+ P_Q=\pi^2(h_x/2,h_y/2,h_x^2/8,h_y^2/8).
+\]
+In the linear projected response, each source channel has an equilibrium
+\[
+ e_R=3.2 P_R/(\pi^2 k^2),\qquad e_Q=0.55 P_Q/(\pi^2 k^2),
+\]
+with componentwise division, and evolves for duration $\tau$ as
+\[
+ A^+=0.78^{\tau k^2}A^-+(1-0.78^{\tau k^2})e .
+\]
+The reinforcement mode decays during the report-only interval; after feedback both channels evolve for one time unit. Combine $a=s_R A_R+s_Q A_Q$, where $s_R,s_Q\in\{-1,0,1\}$, with an $L^1$ cap of 0.40. Positivity follows from $e^{2u}>0$, and
+\[
+ K=-e^{-2u}\Delta_0u
+ =\pi^2 e^{-2u}\sum_j k_j^2 a_j\psi_j .
+\]
+This is intrinsic curvature of the imposed two-dimensional metric. It does not establish measurable human curvature.
+
+The two axis-path lengths $L_j$ from the origin to the specified targets are approximated by ten-point Gauss--Legendre quadrature of $e^u$ along the paths. They are not guaranteed globally minimizing geodesic distances. The fitted geometric observation logit is
+\[
+ \ell_t=w_0+w_P P_t+w_B B_t+w_V V_t+w_C(L_0^2-L_1^2),
+\]
+where $P_t$ encodes prior choice. The fixed metric uses static mode templates; the evolving metric uses the two histories. A matched history utility substitutes fixed reference targets, and a stronger matched nongeometric control uses the first-order history--target interaction of the same path-cost function.
+
+\section{Experimental design}
+Each of six regimes (Bayes, RL, nongeometric history, reinforcement-only geometry, rumor-only geometry, dual geometry) contains 180 simulated participants and 150 trials per seed. The latent better action switches with probability 0.03; chosen-action reward probabilities are 0.75 for matching and 0.25 otherwise. Reports arrive with probability 0.65, vary independently in reliability (0.80 or 0.55) and credibility (0.65 or 1.35), and have one or three copies and delay 0, 1 or 3. Report truth is audit-only. All comparators receive the same reports, targets, previous choices and past feedback; no evaluated action or current reward is a predictor.
+
+The participant split is 108 training, 36 validation and 36 unseen test participants. Model fitting and selection use the first 105 trials; the selected model is refit on training and validation and frozen before evaluation. Participant-held-out scores use 5,400 trials per regime, and chronological scores use the final 45 trials of each of 144 train/validation participants (6,480 trials). Prediction is prequential, with state updates after scoring, not autonomous rollout. A development pilot preceded the three distinct final seeds (20261225--27); the report-policy grid was expanded to allow deduplication, without increasing coupling strengths.
+
+\begin{table}[ht]
+\centering\small
+\caption{Complexity and selection budgets per model. Matched models use identical ridge penalty (0.001), tuning budget and coefficient count.}
+\begin{tabular}{lrrr}
+\toprule
+Model class & Coefficients & Tuned hyperparameters & Candidates\\
+\midrule
+Bayesian and RL baselines & 4 & 2 & 6\\
+Fixed / evolving GIFT & 5 & 4 & 108\\
+History / linear target utility & 5 & 4 & 108\\
+Single-source ablations & 5 & 3 & 36\\
+\bottomrule
+\end{tabular}
+\end{table}
+The candidate parameters are drawn from hazard $0.03/0.08$, report calibration $0.75/1$ or normative deduplication, RL rate $0.20/0.40$, and applicable source scales. Simpler baselines are deliberately not padded; the matched baselines are the primary geometry test. Equal counts do not imply identical functional flexibility.
+
+For held-out prediction $p$ and observed action $y$, log loss is $-y\log p-(1-y)\log(1-p)$ and Brier score is $(y-p)^2$ \cite{gneiting}. A switch is a change from the previous observed binary choice. We report switch accuracy and the mean of switch and stay recall, excluding the first trial. Switch accuracy largely recodes choice accuracy. Paired gains (comparator loss minus evolving loss) use 3,000 participant-cluster bootstrap draws. The illustrative practical threshold retained from the previous benchmark is 0.005 nats/trial: an interval with lower bound above this threshold supports meaningful gain, one with upper bound below it does not, and overlap is inconclusive. Intervals condition on fitted parameters and are exploratory, unadjusted for multiple comparisons.
+\section{Results}
+\begin{table}[ht]
+\centering\small
+\caption{Primary seed participant-held-out log loss across regimes. Lower is better; bold highlights the best of the four core models.}
+\begin{tabular}{lrrrr}
+\toprule
+Generator & Bayesian & RL & Fixed GIFT & Evolving GIFT\\
+\midrule
+Bayesian control & 0.363700 & 0.398991 & \textbf{0.362878} & 0.363810\\
+RL control & 0.459514 & 0.437182 & \textbf{0.436511} & 0.438030\\
+History control & 0.362733 & 0.379790 & \textbf{0.355693} & 0.356838\\
+Reinforcement geometry & 0.354769 & 0.379681 & \textbf{0.351276} & 0.352339\\
+Rumor geometry & 0.374036 & 0.390022 & 0.371184 & \textbf{0.369439}\\
+Dual geometry & 0.367489 & 0.383991 & 0.362889 & \textbf{0.361887}\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[ht]
+\centering\small
+\caption{Dual geometry, primary seed, unseen participants. Switch and balanced switch are percentages.}
+\begin{tabular}{lrrrr}
+\toprule
+Model & Log loss & Brier & Switch & Balanced\\
+\midrule
+Bayesian & 0.367489 & 0.111550 & 85.27 & 75.48\\
+RL & 0.383991 & 0.117231 & 84.60 & 72.82\\
+Fixed GIFT & 0.362889 & 0.109883 & 85.61 & 76.23\\
+Evolving GIFT & 0.361887 & 0.109707 & 85.61 & 76.08\\
+Utility + history & 0.362534 & 0.109889 & 85.48 & 75.87\\
+Linear target utility & 0.361916 & 0.109708 & 85.61 & 76.08\\
+Reinforcement only & 0.363661 & 0.110181 & 85.59 & 76.14\\
+Information only & 0.361889 & 0.109741 & 85.51 & 75.94\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[ht]
+\centering\small
+\caption{Dual geometry: paired log-loss gains against evolving GIFT in the three final simulation seeds (unseen participants). Positive favors evolving.}
+\begin{tabular}{llrrr}
+\toprule
+Seed & Comparator & Gain & 95\% lower & 95\% upper\\
+\midrule
+20261225 & Fixed GIFT & 0.001002 & -0.000300 & 0.002349\\
+20261225 & Utility + history & 0.000648 & -0.000110 & 0.001396\\
+20261225 & Linear target utility & 0.000030 & -0.000075 & 0.000130\\
+20261226 & Fixed GIFT & 0.001028 & -0.000598 & 0.002743\\
+20261226 & Utility + history & 0.000836 & -0.000088 & 0.001687\\
+20261226 & Linear target utility & 0.000097 & -0.000004 & 0.000228\\
+20261227 & Fixed GIFT & 0.001505 & 0.000442 & 0.002684\\
+20261227 & Utility + history & 0.001437 & 0.000576 & 0.002296\\
+20261227 & Linear target utility & 0.000110 & 0.000008 & 0.000217\\
+\bottomrule
+\end{tabular}
+\end{table}
+In the primary seed, evolving GIFT leads the four core models in the rumor and dual regimes, whereas fixed GIFT leads in the other four. In dual geometry, the gain versus Bayesian learning is 0.005603 (95\% interval $[0.003514,0.007779]$), inconclusive against the practical threshold, and versus RL is 0.022105 ($[0.017635,0.026474]$). These two comparisons alone cannot isolate geometry: even fixed GIFT combines belief and value signals. The fixed-to-evolving improvements are reproducibly small; the maximum upper bound across six regimes, three seeds and three matched comparisons is 0.003243, below the threshold. The chronological dual gains versus fixed are 0.000611, 0.000795 and 0.000277. Raw switch accuracy is identical for fixed and evolving GIFT in the primary dual test; balanced accuracy slightly favors fixed. A stay-only rule would score approximately 75.04\%.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{benchmark.png}
+\caption{Archived primary-run numerical comparison. All regimes contain synthetic observations, not human participants. Positive paired gain favors evolving GIFT.}
+\end{figure}
+
+\subsection{Source ablations and rumor timing}
+The primary dual model selects both source scales $+1$. Mean reinforcement and information mode norms are 0.006723 and 0.042569; mean absolute grid curvature is 0.332614, with observed lower metric eigenvalue bound 0.591752 and no test cap activation. These values depend on the specified source units and coupling strengths. Removing the information source increases loss by 0.001774 (interval $[0.000477,0.003097]$) in the primary seed; removing reinforcement increases loss by only 0.000003 (interval $[-0.000302,0.000319]$). The information-only model is nearly as predictive as the joint model, and neither ablation comparison establishes a meaningful advantage at the designated threshold.
+
+Among the 5,400 primary dual trials there are 2,383 correct reports, 1,120 false reports and 1,897 no-report trials. Evolving GIFT has loss 0.330721 following correct reports and 0.425102 following false reports; the corresponding fixed losses are 0.332486 and 0.426622. Evolving gains versus fixed are 0.002170 at lag zero and 0.003883 at lag three. These descriptive subgroups do not identify causal effects of misinformation, repetition or delay; the truth label is never available to a predictor. The flat-reference information tensor is a response to perceived evidence, not a detector of falsehood.
+
+\section{Identifiability and interpretation}
+\begin{proposition}
+If metric-dependent costs are determined by observed history and targets, an unrestricted history-dependent utility class can exactly reproduce the choices of a softmax geometric observation model.
+\end{proposition}
+\begin{proof}
+For each action $j$, write $\widetilde U_j(t)=U_j(t)-\alpha L_{g_t,j}^2$. Substituting this into an ordinary softmax yields the same numerator and denominator, and hence the same probabilities for all histories and actions. Equal choice probabilities entail identical likelihoods.
+\end{proof}
+The closely performing linear target utility is an empirical counterpart of this limitation: at the specified amplitudes, the first-order interaction already captures nearly all predictive information in the nonlinear path cost. No arbitrary utility model can be ruled out by this choice comparison alone. Geometry may nevertheless be useful as a restricted transferable model, especially if metric-dependent predictions are measured independently.
+
+The present reduced field model omits tensor trace-free modes, full nonlinear dependence of $Q$ on the evolving metric, nonlinear Ricci coupling, transport and additional modes. Source gains and forgetting are imposed rather than established psychological constants, the report and reward likelihoods are specified by design, and model heterogeneity and model-selection uncertainty are not fully represented by the bootstrap. Differences among regimes, seeds and subgroups are conditional on these assumptions. Stronger coupling might change the result, but choosing it after test results to force superiority would invalidate the comparison.
+
+A prospective experiment should independently randomize report reliability, credibility, duplicate receipt, direction and target positions, reward timing and delay; elicit beliefs before and after reports and measure interaction distances without using evaluated choice outcomes. Fit source parameters using only training observations, lock the utility and evaluation rules, and test new participants and contexts against flexible hierarchical Bayesian, RL and history--target utility alternatives. Assess full-PDE stability and numerical convergence before interpreting the general field law. A meaningful geometric gain requires superiority under such restrictions, not simply superiority over a simple RL baseline.
+
+\section{Conclusion}
+The reinforcement covariance contrast and report-induced information tensor yield a positive-definite evolving interaction metric with nonzero computed curvature. In this particular synthetic benchmark, the evolving model predicts choices slightly better than fixed GIFT in the dual-source regime, but not by the specified meaningful magnitude. It does not improve raw switching accuracy over fixed GIFT and closely matches the nongeometric target-interaction control. The result is a conditional computational assessment rather than proof of geometric superiority or evidence against the general theory. Independent human data and a mechanism-discriminating experimental design remain necessary.
+
+\section*{Reproducibility and research status}
+The code, exact summary tables, paired gains, protocol, diagnostics, plot and report are available at \url{https://github.com/skooline/GIFT-Computational}. Large synthetic trial and prediction archives are regenerated using the documented commands. Analytic source identities, zero reinforcement, zero-delay continuity, causality, zero-amplitude comparisons, path derivative and deduplication are tested; all 96 primary metric rows were checked against individual predictions. Audit-only truth labels did not change any primary fitting outputs. The study is not peer reviewed and includes no human observations. This manuscript is prepared for author review.
+
+\begin{thebibliography}{9}
+\bibitem{gift2} C. Pinmook, GIFT Paper II: Gibbs/Softmax reinforcement tensor, research manuscript, 2026, Sec.~2. Unpublished.
+\bibitem{gift5} C. Pinmook, \emph{The Variational Origin of an Information Tensor: Unequal Perelman Weights, Curvature Response, and Linear Stability}. GIFT Paper V, research manuscript, 2026, Eq.~(6) and Sec.~6. Unpublished.
+\bibitem{gift1bench} C. Pinmook, \emph{Can Evolving Interaction Geometry Improve Behavioral Prediction? A Controlled Synthetic Benchmark of Geometric Interaction Field Theory}. Computational validation v1, December 2026. \url{https://github.com/skooline/GIFT-Computational}.
+\bibitem{bissiri} P. G. Bissiri, C. C. Holmes and S. G. Walker, A general framework for updating belief distributions, \emph{JRSS B} 78, 1103--1130 (2016). \href{https://doi.org/10.1111/rssb.12158}{doi:10.1111/rssb.12158}.
+\bibitem{sutton} R. S. Sutton and A. G. Barto, \emph{Reinforcement Learning: An Introduction}, 2nd ed., MIT Press, 2018.
+\bibitem{daw} N. D. Daw, Trial-by-trial data analysis using computational models, in \emph{Decision Making, Affect, and Learning}, Oxford University Press, 2011, pp.~3--38.
+\bibitem{gneiting} T. Gneiting and A. E. Raftery, Strictly proper scoring rules, prediction, and estimation, \emph{JASA} 102, 359--378 (2007). \href{https://doi.org/10.1198/016214506000001437}{doi:10.1198/016214506000001437}.
+\end{thebibliography}
+\end{document}

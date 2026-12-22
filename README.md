@@ -7,6 +7,7 @@
 - [Current Python program](gift_benchmark.py)
 - [Tensor v2 protocol and usage](docs/README_tensor_v2.md)
 - [Tensor v2 numerical and mathematical report](docs/GIFT_Tensor_Benchmark_Report.md)
+- [Tensor v2 manuscript (LaTeX)](paper/GIFT_Tensor_Source_Validation.tex)
 - [v2 primary metric table](results/tensor_v2/metrics.csv)
 - [v2 paired intervals](results/tensor_v2/paired_gains.csv)
 - [v2 three-seed metrics](results/tensor_v2/replication_metrics.csv)
@@ -18,7 +19,7 @@ Run: `python gift_benchmark.py --seed 20261225 --out runs/tensor_20261225 --save
 
 ## Archival note
 
-The previously uploaded paper, its results, and original program are **v1**. The original Python source is preserved verbatim as [legacy/gift_benchmark_v1.py](legacy/gift_benchmark_v1.py); all prior paper and v1 results are unchanged. The v2 report is a separate computational study, not a revision of the v1 paper.
+The previously uploaded paper, its results, and original program are **v1**. The original Python source is preserved verbatim as [legacy/gift_benchmark_v1.py](legacy/gift_benchmark_v1.py); all prior paper and v1 results are unchanged. The v2 manuscript and report constitute a separate computational study, not a replacement for the v1 paper.
 
 ## Archived computational study (v1)
 

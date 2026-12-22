@@ -57,3 +57,7 @@ The data must be complete balanced panels, at least 15 participants and 20 trial
 See the v2 report for equations and assumptions. The four-mode conformal response uses actual binary Gibbs covariance contrast, exact flat-background information tensor, Galerkin trace projection and preset damping, not a fully coupled Ricci-flow solver. Q measures the response to evidence, not report truth. The metric mode evolves during known report-to-choice delays and after reward feedback; no instantaneous metric jump is imposed. Choice uses a quadrature approximation to squared conformal axis-path length, not a guaranteed globally minimizing geodesic. The utility-history controls share the same latent signals and candidate count. In particular the linear target interaction is a first-order nongeometric approximation of the same geometric cost, and an unrestricted effective utility is observationally equivalent.
 
 **Primary result:** see archived paired intervals; an improvement over a simpler Bayesian/RL baseline alone does not establish a geometric advantage. The preselected illustrative threshold is 0.005 nats/trial, and the paired intervals condition on fitted models.
+
+### Manuscript
+
+The English-language v2 manuscript is available as [GIFT_Tensor_Source_Validation.tex](../paper/GIFT_Tensor_Source_Validation.tex). Compile from the repository root or paper directory with pdfLaTeX (two passes) and keep the archived v2 figure in its documented path. The source was compiled successfully during preparation.
